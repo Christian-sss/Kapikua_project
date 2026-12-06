@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: kapikua-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # El navegador sigue viendo el host del gateway (redirecciones, cookie, SSE).
+          default-filters:
+            - PreserveHostHeader
+          routes:
+            # Fase 2: todo va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 3 a 7).
+            - id: monolito
+              uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
+              predicates:
+                - Path=/**
+server:
+  port: ${PORT:8080}
