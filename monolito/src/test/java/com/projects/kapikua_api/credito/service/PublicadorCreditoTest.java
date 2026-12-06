@@ -44,7 +44,7 @@ class PublicadorCreditoTest {
     @Test
     void elDesembolsoLlevaElCodigoDelCreditoDeLaEntidad() {
         publicador.desembolsado(prestamo(1L));
-        assertThat(publicados).containsExactly(new EventosCredito.PrestamoDesembolsado(ANA, "EFA-C-1"));
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(new EventosCredito.PrestamoDesembolsado(ANA, "EFA-C-1"));
     }
 
     @Test
@@ -57,7 +57,7 @@ class PublicadorCreditoTest {
         publicador.pagosRegistrados(p);
         publicador.prestamoPagado(p, false);
 
-        assertThat(publicados).containsExactly(
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(
                 new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", c1.total()),
                 new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", p.pagosNuevos().get(1).monto()),
                 new EventosCredito.PrestamoPagado(ANA, 1L, false));
@@ -66,7 +66,7 @@ class PublicadorCreditoTest {
     @Test
     void elAtrasoLlevaLosDias() {
         publicador.atrasoDetectado(prestamo(1L), 3);
-        assertThat(publicados).containsExactly(new EventosCredito.AtrasoDetectado(ANA, 1L, 3));
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(new EventosCredito.AtrasoDetectado(ANA, 1L, 3));
     }
 
     @Test

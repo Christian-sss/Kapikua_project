@@ -26,19 +26,39 @@ services:
       timeout: 5s
       retries: 10
 
+  # El monolito (puerto 8090) ya no se expone: se entra solo por el gateway.
   monolito:
-    build: .
-    ports:
-      - "8080:8080"
+    build:
+      context: .
+      args:
+        MODULO: monolito
+    expose:
+      - "8090"
     environment:
+      PORT: "8090"
       KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_monolito
       KAPIKUA_DB_USUARIO: kapikua_monolito
       KAPIKUA_DB_CLAVE: kapikua_monolito
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
+      KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
     depends_on:
       postgres:
         condition: service_healthy
+
+  # Único puerto expuesto (8080). Fase 2: enruta todo al monolito.
+  gateway:
+    build:
+      context: .
+      args:
+        MODULO: gateway
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      KAPIKUA_MONOLITO_URL: http://monolito:8090
+    depends_on:
+      - monolito
 
 volumes:
   pgdata:

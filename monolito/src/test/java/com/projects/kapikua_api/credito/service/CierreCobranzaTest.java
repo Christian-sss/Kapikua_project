@@ -54,7 +54,7 @@ class CierreCobranzaTest {
         verify(prestamos).guardar(p);
         verify(oferta).liberarAval(AHORA);
         verify(ofertas).guardar(oferta);
-        assertThat(publicados).containsExactly(
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(
                 new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", Dinero.de("800")),
                 new EventosCredito.PrestamoPagado(ANA, 1L, false));
     }
@@ -69,7 +69,7 @@ class CierreCobranzaTest {
 
         verify(prestamos).guardar(p);
         verifyNoInteractions(ofertas);
-        assertThat(publicados).containsExactly(new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", c1.total()));
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", c1.total()));
     }
 
     @Test

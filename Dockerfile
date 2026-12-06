@@ -1,16 +1,20 @@
+# Construye cualquier módulo ejecutable: docker build --build-arg MODULO=monolito|gateway .
 FROM maven:3.9-eclipse-temurin-21 AS construccion
+ARG MODULO
 WORKDIR /app
 COPY pom.xml .
 COPY kapikua-common/pom.xml kapikua-common/
 COPY monolito/pom.xml monolito/
-RUN mvn -q -B -pl monolito -am dependency:go-offline
+COPY gateway/pom.xml gateway/
+RUN mvn -q -B -pl ${MODULO} -am dependency:go-offline
 COPY kapikua-common/src kapikua-common/src
 COPY monolito/src monolito/src
-RUN mvn -q -B -pl monolito -am -DskipTests -Djacoco.skip=true package
+COPY gateway/src gateway/src
+RUN mvn -q -B -pl ${MODULO} -am -DskipTests -Djacoco.skip=true package
 
 FROM eclipse-temurin:21-jre
+ARG MODULO
 WORKDIR /app
-COPY --from=construccion /app/monolito/target/monolito-*.jar app.jar
-EXPOSE 8080
+COPY --from=construccion /app/${MODULO}/target/${MODULO}-*.jar app.jar
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=75"
 CMD ["sh", "-c", "java $JAVA_OPTS -jar app.jar"]

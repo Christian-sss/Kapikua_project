@@ -50,16 +50,19 @@ class PublicadorTransaccionesTest {
     @Test
     void unPagoANegocioEsUnaOperacionYUnCobroParaQuienRecibe() {
         publicador.publicar(tx(9L, TiposTransaccion.PAGO_NEGOCIO, mov(1, "-50"), mov(2, "50")));
-        assertThat(publicados).containsExactly(
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha")
+                .containsExactly(
                 new TransaccionRegistrada(9L, "PAGO_NEGOCIO", Dinero.de("50"), 1L, 2L, AHORA),
                 new CobroRecibido(NEGOCIO, 2L, 9L, Dinero.de("50")));
+        assertThat(((TransaccionRegistrada) publicados.getFirst()).fecha()).isEqualTo(AHORA);
     }
 
     @Test
     void unDesembolsoOUnPagoDeCuotaNoSonCobros() {
         publicador.publicar(tx(10L, TiposTransaccion.DESEMBOLSO, mov(2, "50")));
         publicador.publicar(tx(11L, TiposTransaccion.PAGO_CUOTA, mov(2, "-50")));
-        assertThat(publicados).containsExactly(
+        assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento")
+                .containsExactly(
                 new TransaccionRegistrada(10L, "DESEMBOLSO", Dinero.de("50"), null, 2L, AHORA),
                 new TransaccionRegistrada(11L, "PAGO_CUOTA", Dinero.de("50"), 2L, null, AHORA));
     }
