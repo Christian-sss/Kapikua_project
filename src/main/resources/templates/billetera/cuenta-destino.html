@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Cuenta de destino')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+                <h1>Cuenta de destino</h1>
+                <p>Solo puedes retirar a una cuenta bancaria a tu nombre. El banco valida que el titular tenga tu DNI.</p>
+            </div>
+
+            <form class="card" th:action="@{/billetera/cuenta-destino}" method="post" novalidate>
+                <div class="stack">
+                    <div class="notice danger" th:if="${error}">
+                        <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+                        <div th:text="${error}">Error</div>
+                    </div>
+                    <dl class="kv" th:if="${actual}">
+                        <div><dt>Cuenta actual</dt><dd th:text="${actual.banco()} + ' ' + ${actual.cciEnmascarado()}"></dd></div>
+                        <div><dt>Titular</dt><dd th:text="${actual.titular()}"></dd></div>
+                    </dl>
+                    <h2 class="card-title" th:text="${actual} ? 'Cambiar la cuenta' : 'Registra tu cuenta'">Registra tu cuenta</h2>
+                    <div class="field">
+                        <label for="cci">CCI (código de cuenta interbancario)</label>
+                        <input class="input" id="cci" name="cci" inputmode="numeric" maxlength="24" placeholder="20 dígitos"
+                               th:value="${cci}" autocomplete="off">
+                        <span class="hint">Lo encuentras en la app o el estado de cuenta de tu banco.</span>
+                    </div>
+                    <button class="btn btn-primary btn-lg btn-block" type="submit">
+                        Validar con el banco <svg th:replace="~{fragmentos :: icono('i-arrow')}"></svg>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

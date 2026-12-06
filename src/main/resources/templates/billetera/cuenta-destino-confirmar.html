@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Confirmar cuenta')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera/cuenta-destino}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Cambiar CCI</a>
+                <h1>Confirma tu cuenta</h1>
+            </div>
+            <form class="card" th:action="@{/billetera/cuenta-destino/confirmar}" method="post">
+                <input type="hidden" name="cci" th:value="${v.cci()}">
+                <div class="stack" data-otp-box th:attr="data-codigo=${v.codigoMostrado()}">
+                    <dl class="kv">
+                        <div><dt>Banco</dt><dd th:text="${v.banco()}"></dd></div>
+                        <div><dt>Cuenta</dt><dd th:text="${v.cciEnmascarado()}"></dd></div>
+                        <div><dt>Titular</dt><dd th:text="${v.titular()}"></dd></div>
+                    </dl>
+                    <p class="muted small" style="text-align:center">Te mostramos un código de 6 dígitos en pantalla. Vence en 5 minutos y sirve una sola vez.</p>
+                    <input type="hidden" name="codigo">
+                    <th:block th:replace="~{fragmentos :: otp(${v.codigoMostrado()}, null)}"></th:block>
+                    <div class="btn-row">
+                        <a class="btn btn-outline" th:href="@{/billetera}">Cancelar</a>
+                        <button class="btn btn-primary btn-lg" type="submit">Registrar cuenta</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+</body>
+</html>

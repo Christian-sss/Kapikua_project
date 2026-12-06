@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Retiro')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+                <h1>Retiro</h1>
+            </div>
+
+            <!-- Se actualiza en tiempo real cuando el banco recibe, confirma o rechaza la orden (CU-18, paso 11). -->
+            <section class="card" id="contenido" th:fragment="contenido"
+                     th:data-fragmento="@{/billetera/retiros/{id}/fragmento(id=${v.r().id()})}"
+                     th:data-eventos="@{/eventos}">
+                <ol th:replace="~{fragmentos :: pasos('Monto', 'Código', ${v.r().enCurso()} ? 'En proceso' : 'Terminado', 3)}"></ol>
+                <div class="stack">
+                    <div class="op-summary">
+                        <small>Retiro a tu cuenta <b th:text="${v.r().cciEnmascarado()}"></b></small>
+                        <strong th:text="${v.r().monto()}">S/ 0.00</strong>
+                    </div>
+
+                    <div class="notice info" th:if="${v.r().enCurso()}">
+                        <svg th:replace="~{fragmentos :: icono('i-send')}"></svg>
+                        <div th:text="${v.r().estado() == 'SOLICITADO'} ? 'Tu retiro está en proceso: estamos enviando la orden al banco.'
+                                : 'El banco recibió la orden. Te avisaremos aquí apenas la confirme.'">En proceso</div>
+                    </div>
+                    <div class="notice info" th:if="${v.r().estado() == 'COMPLETADO'}">
+                        <svg th:replace="~{fragmentos :: icono('i-wallet')}"></svg>
+                        <div>¡Listo! El banco confirmó el depósito en tu cuenta.</div>
+                    </div>
+                    <div class="notice warning" th:if="${v.r().estado() == 'REVERTIDO'}">
+                        <svg th:replace="~{fragmentos :: icono('i-alert')}"></svg>
+                        <div>El retiro no se completó: <span th:text="${v.r().motivo()}"></span>. El monto volvió a tu saldo disponible.</div>
+                    </div>
+
+                    <dl class="kv">
+                        <div><dt>Solicitado</dt><dd th:text="${v.fecha()}"></dd></div>
+                        <div th:if="${v.cierre()}"><dt>Cerrado</dt><dd th:text="${v.cierre()}"></dd></div>
+                        <div th:if="${v.r().transaccionId()}"><dt>N.° de operación</dt><dd th:text="${v.r().transaccionId()}"></dd></div>
+                    </dl>
+                    <a class="btn btn-outline btn-block" th:href="@{/simulador/banco}" th:if="${simulador and v.r().enCurso()}">
+                        Abrir el simulador del banco</a>
+                    <a class="btn btn-primary btn-lg btn-block" th:href="@{/billetera}">
+                        <svg th:replace="~{fragmentos :: icono('i-wallet')}"></svg>Volver a mi billetera</a>
+                </div>
+            </section>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/billetera-en-vivo.js}" defer></script>
+</body>
+</html>

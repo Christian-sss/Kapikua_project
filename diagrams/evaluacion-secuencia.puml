@@ -1,0 +1,132 @@
+@startuml evaluacion-secuencia
+title Bounded context Evaluacion — de inicio a fin
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam sequenceMessageAlign left
+skinparam BoxPadding 8
+skinparam sequence {
+  LifeLineBorderColor #999999
+  ParticipantBorderColor #555555
+  GroupBorderColor #888888
+  GroupBackgroundColor #F7F7F7
+}
+
+box "Credito" #FDF1E4
+  participant "Credito\n(Originacion /\nPublicadorCredito)" as CR
+end box
+
+box "Evaluacion" #FFF8DC
+  participant "Evaluacion\napplication\n(servicios)" as APP
+  participant "Dominio\n(PoliticaCredito,\nHistorialCrediticio)" as DOM
+  database "BD\nevaluacion" as BD
+end box
+
+box "Proveedores" #EAF2FB
+  participant "Identidad" as ID
+  participant "Billetera" as BI
+  participant "Cumplimiento\n(parámetros)" as CU
+  participant "Central de\nRiesgos SBS\n(simulada)" as SBS #EEEEEE
+end box
+
+autonumber
+
+== A. Evaluar la solicitud (inicio) ==
+
+CR -> APP : evaluar(usuario, monto,\ncuotas, destino)
+activate APP
+
+APP -> ID : ¿consentimiento\nEVALUACION_CON_BILLETERA?
+ID --> APP : sí / no
+note right of APP #FBE1E1 : no → EV-01
+APP -> ID : datos(usuario)
+ID --> APP : DNI, identidad validada
+
+APP -> CU : parámetros vigentes(hoy)
+CU --> APP : ParametrosCredito
+note right of APP #FBE1E1 : faltan / inválidos → EV-07
+
+APP -> BD : HistorialCrediticio(usuario)
+BD --> APP : historial (o nuevo, nivel 1)
+
+APP -> BI : cobros del periodo\n(N semanas)
+BI --> APP : CobrosDelPeriodo
+
+APP -> DOM : verificarElegibilidad(...)
+DOM --> APP : ok / EV-02, EV-03, EV-04
+
+APP -> SBS : consultar(DNI)
+SBS --> APP : InformeCentral\n(clasificación, deuda)
+
+APP -> DOM : evaluar(...)
+activate DOM
+DOM -> DOM : reglas eliminatorias\n(bloqueo, SBS, deuda máx.)
+DOM -> DOM : capacidad de pago\ny monto posible
+DOM -> DOM : score de 6 factores
+DOM -> DOM : estrategia:\nNoApto → Apto → AptoConAjuste
+DOM --> APP : Evaluacion
+deactivate DOM
+
+group una sola transacción
+  APP -> BD : registrar(Evaluacion)
+  APP -> APP : publicar EvaluacionEmitida
+  note right of APP
+    Hoy ningún contexto
+    escucha este evento
+  end note
+end
+
+APP --> CR : ResultadoEvaluacion\n(recomendación, score,\ncondiciones, aval, motivo)
+deactivate APP
+
+== B. Credito continúa (fin de Evaluacion) ==
+
+alt NO_APTO
+  CR -> CR : responde con el motivo
+else APTO / APTO_CON_AJUSTE
+  CR -> CR : crea Oferta(evaluacionId)
+  opt requiere aval
+    CR -> APP : evaluarAval(avalId)
+    APP -> ID : datos(aval)
+    APP -> SBS : consultar(DNI aval)
+    APP -> BD : historial del aval
+    APP -> DOM : evaluarAval(...)
+    APP --> CR : ok / EV-08, EV-09, EV-10
+  end
+  CR -> APP : evaluacion(porId)
+  APP -> BD : leer Evaluacion
+  APP --> CR : condiciones para la hoja\ny la decisión de la entidad
+end
+
+== C. Ciclo de vuelta: historial crediticio ==
+
+note over CR, DOM
+  Eventos síncronos (@EventListener) dentro de la
+  transacción de Credito (Propagation.MANDATORY)
+end note
+
+CR -> APP : PrestamoDesembolsado
+APP -> CU : parámetros vigentes (ReglasNivel)
+APP -> DOM : registrarDesembolso()
+APP -> BD : guardar historial
+
+CR -> APP : AtrasoDetectado(días)
+APP -> DOM : registrarAtraso(días, reglas)
+note right of DOM : puede bajar de nivel\no bloquear
+APP -> BD : guardar historial
+
+CR -> APP : PrestamoPagado(pagadoPorAval)
+APP -> DOM : registrarCreditoPagado(...)
+note right of DOM : puede subir de nivel;\nsi pagó el aval → bloqueo
+APP -> BD : guardar historial
+
+note over APP, DOM
+  El nuevo nivel cambia TEA, cuotas máximas,
+  capacidad y aval en la PRÓXIMA evaluación (vuelve a A)
+end note
+
+@enduml

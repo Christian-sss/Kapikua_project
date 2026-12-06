@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Simulador de la red de recaudación')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+                <h1>Agente de la red (simulado)</h1>
+                <p>Solo para demostración: registra el pago en efectivo y envía a KAPIKUA la notificación firmada.</p>
+            </div>
+
+            <form class="card" th:action="@{/simulador/red-recaudacion}" method="post">
+                <div class="stack">
+                    <div class="notice danger" th:if="${error}">
+                        <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+                        <div th:text="${error}">Error</div>
+                    </div>
+                    <div class="notice info" th:if="${respuesta}">
+                        <svg th:replace="~{fragmentos :: icono('i-coins')}"></svg>
+                        <div>Pago de <b th:text="${monto}">S/ 0.00</b> registrado. Respuesta de KAPIKUA:
+                            <code th:text="${respuesta}"></code></div>
+                    </div>
+                    <div class="field">
+                        <label for="codigo">Código de pago</label>
+                        <input class="input" id="codigo" name="codigo" inputmode="numeric" maxlength="20"
+                               th:value="${codigo}" autocomplete="off">
+                    </div>
+                    <button class="btn btn-primary btn-lg btn-block" type="submit">Cobrar en efectivo</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

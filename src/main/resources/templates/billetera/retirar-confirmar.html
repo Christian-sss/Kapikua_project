@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Confirmar retiro')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera/retirar}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Cambiar monto</a>
+                <h1>Confirma tu retiro</h1>
+            </div>
+            <form class="card" th:action="@{/billetera/retirar/confirmar}" method="post">
+                <input type="hidden" name="referencia" th:value="${p.referencia()}">
+                <input type="hidden" name="monto" th:value="${p.monto().valor()}">
+                <ol th:replace="~{fragmentos :: pasos('Monto', 'Código', 'En proceso', 2)}"></ol>
+                <div class="stack" data-otp-box th:attr="data-codigo=${p.codigoMostrado()}">
+                    <div class="op-summary">
+                        <small>Retiras a <b th:text="${p.banco()} + ' ' + ${p.cciEnmascarado()}">Banco</b></small>
+                        <strong th:text="${p.monto()}">S/ 0.00</strong>
+                    </div>
+                    <p class="muted small" style="text-align:center">Te mostramos un código de 6 dígitos en pantalla. Vence en 5 minutos y sirve una sola vez.</p>
+                    <input type="hidden" name="codigo">
+                    <th:block th:replace="~{fragmentos :: otp(${p.codigoMostrado()}, null)}"></th:block>
+                    <div class="btn-row">
+                        <a class="btn btn-outline" th:href="@{/billetera}">Cancelar</a>
+                        <button class="btn btn-primary btn-lg" type="submit">Retirar</button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+</body>
+</html>

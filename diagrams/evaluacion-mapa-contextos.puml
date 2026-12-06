@@ -1,0 +1,49 @@
+@startuml evaluacion-mapa-contextos
+title Mapa de contextos — Evaluacion y sus vecinos
+
+skinparam backgroundColor white
+skinparam shadowing false
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 12
+skinparam ArrowColor #555555
+skinparam ArrowFontSize 11
+skinparam rectangleBorderColor #555555
+skinparam nodesep 40
+skinparam ranksep 70
+
+rectangle "**Identidad**\n<size:11>IdentidadService</size>" as ID #EAF2FB
+rectangle "**Billetera**\n<size:11>ConsultaBilleteraService</size>" as BI #EAF2FB
+rectangle "**Cumplimiento**\n<size:11>ParametroService</size>" as CU #EAF2FB
+rectangle "**Central de Riesgos SBS**\n<size:11>externo — hoy simulado</size>" as SBS #EEEEEE
+
+rectangle "**EVALUACION**\n\nAgregados: Evaluacion, HistorialCrediticio\nServicio: PoliticaCredito\nTabla: evaluacion.evaluacion, evaluacion.historial_crediticio" as EV #FFE8A3
+
+rectangle "**Credito**\n<size:11>Originacion, Aval, Aceptacion, DecisionEntidad</size>" as CR #FDF1E4
+
+rectangle "Usuario\n<size:11>GET /nivel</size>" as US #FFFFFF
+
+ID -down-> EV : consentimiento,\nDNI, identidad validada\n<size:10>[ACL: IdentidadClienteAdapter]</size>
+BI -down-> EV : resumen de cobros\n<size:10>[ACL: CobrosClienteAdapter]</size>
+CU -down-> EV : parámetros de la política\n<size:10>[ACL: ParametrosPoliticaAdapter]</size>
+SBS -down-> EV : clasificación SBS,\ndeuda total\n<size:10>[CentralDeRiesgosSimulada]</size>
+
+CR -up-> EV : <b>llamada síncrona</b>\nevaluar, evaluarAval,\nnivel, porId\n<size:10>[EvaluacionCrediticiaAdapter]</size>
+EV ..> CR : <b>ResultadoEvaluacion</b>\n(recomendación, condiciones)
+CR ..> EV : <b>eventos</b>: PrestamoDesembolsado,\nAtrasoDetectado, PrestamoPagado\n<size:10>[OyenteEventosCredito]</size>
+US -up-> EV : ver nivel\n<size:10>[NivelController]</size>
+
+rectangle "EvaluacionEmitida\n<size:10>se publica; hoy sin suscriptores</size>" as EVT #FDE7D2
+EV ..> EVT : publica
+
+legend right
+  |= Color |= Rol |
+  |<#EAF2FB>| Proveedor (upstream) |
+  |<#FFE8A3>| Bounded context expuesto |
+  |<#FDF1E4>| Cliente (downstream) y emisor de eventos |
+  |<#EEEEEE>| Sistema externo |
+  Flecha continua = llamada; punteada = respuesta o evento.
+  ACL = adaptador que traduce el modelo ajeno
+  al modelo de Evaluacion (puertos de salida).
+endlegend
+
+@enduml

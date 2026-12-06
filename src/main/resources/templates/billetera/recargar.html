@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Recargar')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+                <h1>Recargar</h1>
+                <p>Genera un código de pago y págalo en efectivo en un agente o banco de la red.</p>
+            </div>
+
+            <form class="card" th:action="@{/billetera/recargar}" method="post" novalidate>
+                <input type="hidden" name="referencia" th:value="${referencia}">
+                <ol th:replace="~{fragmentos :: pasos('Monto', 'Código de pago', 'Saldo acreditado', 1)}"></ol>
+
+                <div class="stack">
+                    <h2 class="card-title">¿Cuánto quieres recargar?</h2>
+
+                    <div class="notice danger" th:if="${error}">
+                        <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+                        <div th:text="${error}">Error</div>
+                    </div>
+                    <div class="notice warning" th:if="${bloqueo}">
+                        <svg th:replace="~{fragmentos :: icono('i-alert')}"></svg>
+                        <div th:text="${bloqueo}">No puedes recargar</div>
+                    </div>
+
+                    <th:block th:if="${maximo}">
+                        <div class="field">
+                            <label for="monto">Monto</label>
+                            <div class="input-group">
+                                <span class="prefix">S/</span>
+                                <input class="input input-amount" id="monto" name="monto" type="number" inputmode="decimal"
+                                       step="0.01" min="0.01" th:max="${maximo.valor()}" placeholder="0.00" th:value="${monto}">
+                            </div>
+                            <span class="hint">Hoy puedes recargar hasta <b th:text="${maximo}">S/ 0.00</b>: el tope por
+                                operación, lo que falta para tu saldo máximo y el límite de recargas del mes.</span>
+                        </div>
+                        <p class="muted small">El código vence en 24 horas. Si pagas después, lo acreditamos en la
+                            conciliación diaria siempre que no superes tu saldo máximo.</p>
+
+                        <button class="btn btn-primary btn-lg btn-block" type="submit" th:disabled="${maximo.esCero()}">
+                            Generar código de pago <svg th:replace="~{fragmentos :: icono('i-arrow')}"></svg>
+                        </button>
+                    </th:block>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>

@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Simulador del banco')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="page-head">
+            <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+            <h1>Banco (simulado)</h1>
+            <p>Solo para demostración: confirma o rechaza las órdenes de retiro; cada decisión llega a KAPIKUA firmada.</p>
+        </div>
+        <div class="notice danger" th:if="${error}">
+            <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+            <div th:text="${error}">Error</div>
+        </div>
+        <div class="notice info" th:if="${respuesta}">
+            <svg th:replace="~{fragmentos :: icono('i-coins')}"></svg>
+            <div>Respuesta de KAPIKUA: <code th:text="${respuesta}"></code></div>
+        </div>
+        <section class="card card-flush">
+            <p class="muted" style="padding: var(--space-5)" th:if="${#lists.isEmpty(ordenes)}">El banco no ha recibido órdenes.
+                El despachador las envía cada 5 segundos.</p>
+            <ul class="row-list" th:unless="${#lists.isEmpty(ordenes)}">
+                <li th:each="o : ${ordenes}">
+                    <div>
+                        <b th:text="${o.monto()}">S/ 0.00</b> a <span th:text="${o.cci().enmascarado()}"></span>
+                        <div class="muted small" th:text="${o.referenciaBanco()} + ' · ' + ${o.estado()} + (${o.motivo()} != null ? ' · ' + ${o.motivo()} : '')"></div>
+                    </div>
+                    <div class="btn-row" th:if="${o.pendiente()}">
+                        <form th:action="@{/simulador/banco}" method="post">
+                            <input type="hidden" name="referencia" th:value="${o.referencia()}">
+                            <input type="hidden" name="completar" value="true">
+                            <button class="btn btn-primary" type="submit">Confirmar</button>
+                        </form>
+                        <form th:action="@{/simulador/banco}" method="post">
+                            <input type="hidden" name="referencia" th:value="${o.referencia()}">
+                            <input type="hidden" name="completar" value="false">
+                            <button class="btn btn-outline" type="submit">Rechazar</button>
+                        </form>
+                    </div>
+                </li>
+            </ul>
+        </section>
+    </div>
+</main>
+
+</body>
+</html>

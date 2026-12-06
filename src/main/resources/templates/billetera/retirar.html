@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Retirar')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('billetera')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="op-card">
+            <div class="page-head">
+                <a class="back-link" th:href="@{/billetera}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi billetera</a>
+                <h1>Retirar</h1>
+                <p>Envía saldo de tu billetera a tu cuenta bancaria.</p>
+            </div>
+
+            <form class="card" th:action="@{/billetera/retirar}" method="post" novalidate>
+                <input type="hidden" name="referencia" th:value="${referencia}">
+                <ol th:replace="~{fragmentos :: pasos('Monto', 'Código', 'En proceso', 1)}"></ol>
+                <div class="stack">
+                    <div class="notice info" th:if="${aviso}">
+                        <svg th:replace="~{fragmentos :: icono('i-wallet')}"></svg>
+                        <div th:text="${aviso}">Aviso</div>
+                    </div>
+                    <div class="notice danger" th:if="${error}">
+                        <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+                        <div th:text="${error}">Error</div>
+                    </div>
+                    <div class="notice warning" th:if="${bloqueo}">
+                        <svg th:replace="~{fragmentos :: icono('i-alert')}"></svg>
+                        <div th:text="${bloqueo}">No puedes retirar</div>
+                    </div>
+                    <dl class="kv" th:if="${cuenta}">
+                        <div><dt>A la cuenta</dt><dd th:text="${cuenta.banco()} + ' ' + ${cuenta.cciEnmascarado()}"></dd></div>
+                    </dl>
+                    <p class="small"><a th:href="@{/billetera/cuenta-destino}">Cambiar la cuenta de destino</a></p>
+
+                    <th:block th:if="${maximo}">
+                        <div class="field">
+                            <label for="monto">Monto</label>
+                            <div class="input-group">
+                                <span class="prefix">S/</span>
+                                <input class="input input-amount" id="monto" name="monto" type="number" inputmode="decimal"
+                                       step="0.01" min="0.01" th:max="${maximo.valor()}" placeholder="0.00" th:value="${monto}">
+                            </div>
+                            <span class="hint">Puedes retirar hasta <b th:text="${maximo}">S/ 0.00</b>. No incluye lo
+                                apartado para tu cuota ni lo que ya está en tránsito.</span>
+                        </div>
+                        <button class="btn btn-primary btn-lg btn-block" type="submit" th:disabled="${maximo.esCero()}">
+                            Continuar <svg th:replace="~{fragmentos :: icono('i-arrow')}"></svg>
+                        </button>
+                    </th:block>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+
+</body>
+</html>
