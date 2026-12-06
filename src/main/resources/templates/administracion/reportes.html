@@ -16,6 +16,9 @@
                 <a class="btn btn-outline" download
                    th:href="@{/admin/reportes/{r}/excel(r=${tipo.ruta()},mes=${periodo.mes()},dia=${periodo.dia()},estado=${estado})}">
                     <svg th:replace="~{fragmentos :: icono('i-download')}"></svg>Descargar Excel</a>
+                <form method="post" th:if="${tipo.name() == 'CONCILIACION'}" th:action="@{/admin/reportes/conciliacion/conciliar(dia=${periodo.dia()})}">
+                    <button class="btn btn-outline" type="submit"><svg th:replace="~{fragmentos :: icono('i-refresh')}"></svg>Conciliar ahora</button>
+                </form>
                 <button class="btn btn-outline" type="button" data-imprimir><svg th:replace="~{fragmentos :: icono('i-file')}"></svg>Imprimir o PDF</button>
             </div>
         </div>
@@ -38,6 +41,9 @@
                 <button class="btn btn-primary" type="submit"><svg th:replace="~{fragmentos :: icono('i-filter')}"></svg>Aplicar</button>
             </div>
         </form>
+
+        <div class="notice info" th:if="${mensaje}" role="status" style="margin-bottom: var(--space-5)">
+            <svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg><div th:text="${mensaje}">Mensaje</div></div>
 
         <div class="notice warning" th:if="${periodo.aviso()}" style="margin-bottom: var(--space-5)">
             <svg th:replace="~{fragmentos :: icono('i-info')}"></svg><div th:text="${periodo.aviso()}">Aviso</div></div>
@@ -126,6 +132,16 @@
                                 <td class="r" th:text="${f.pagado()}"></td><td class="r" th:text="${f.moratorio()}"></td>
                                 <td><span class="badge" th:classappend="${f.estado() == 'PAGADA'} ? 'success' : (${f.estado() == 'VENCIDA'} ? 'danger' : '')" th:text="${f.estado()}"></span></td>
                                 <td class="r" th:text="${f.diasAtraso()}"></td></tr></tbody>
+                        </table>
+                        <table class="table" th:case="'CONCILIACION'">
+                            <thead><tr><th>Operación</th><th class="r">N.°</th><th>Fecha</th><th>DNI</th><th class="r">Monto</th><th>Referencia</th><th>Ref. externa</th><th>Estado</th><th>Resultado</th><th>Diferencia</th></tr></thead>
+                            <tbody><tr th:each="f : ${r.filas()}">
+                                <td th:text="${f.operacion()}"></td><td class="r" th:text="${f.id()}"></td>
+                                <td th:text="${#temporals.format(f.fecha(), 'dd/MM/yyyy HH:mm')}"></td><td th:text="${f.dni()}"></td>
+                                <td class="r" th:text="${f.monto()}"></td><td th:text="${f.referencia()}"></td>
+                                <td th:text="${f.referenciaExterna()} ?: '—'"></td><td th:text="${f.estado()}"></td>
+                                <td><span class="badge" th:classappend="${f.resultado() == 'CONCILIADA'} ? 'success' : (${f.resultado() == 'CON_DIFERENCIA'} ? 'danger' : '')" th:text="${f.resultado()}"></span></td>
+                                <td class="small" th:text="${f.diferencia()} ?: '—'"></td></tr></tbody>
                         </table>
                     </div>
                 </section>

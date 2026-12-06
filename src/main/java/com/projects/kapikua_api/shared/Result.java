@@ -41,4 +41,15 @@ public sealed interface Result<T, E extends ErrorDominio> {
             case Err<T, E> err -> new Err<>(err.error());
         };
     }
+
+    /**
+     * Traduce el error sin tocar el valor. Sirve en las fronteras entre contextos, donde el error de uno
+     * (por ejemplo ErrorBilletera) se convierte en el error del otro (ErrorCredito).
+     */
+    default <F extends ErrorDominio> Result<T, F> mapErr(Function<? super E, ? extends F> f) {
+        return switch (this) {
+            case Ok<T, E> ok -> new Ok<>(ok.valor());
+            case Err<T, E> err -> new Err<>(f.apply(err.error()));
+        };
+    }
 }

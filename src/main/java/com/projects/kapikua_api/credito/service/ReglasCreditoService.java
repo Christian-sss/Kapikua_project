@@ -20,7 +20,7 @@ public class ReglasCreditoService {
     private static final Logger log = LoggerFactory.getLogger(ReglasCreditoService.class);
     private static final List<String> CODIGOS = List.of("VIGENCIA_OFERTA_DIAS", "HORAS_RESPUESTA_AVAL",
             "MAX_AVALES_SOLICITUD", "CUOTA_MINIMA", "UIT", "TOPE_OPERACION_UIT", "TASA_MORATORIA_MAX",
-            "DIAS_AVISO_AVAL", "DIAS_ACTIVACION_AVAL");
+            "DIAS_AVISO_AVAL", "DIAS_ACTIVACION_AVAL", "RETENCION_MAX_AVAL");
 
     private final ParametroService parametros;
 
@@ -43,6 +43,7 @@ public class ReglasCreditoService {
                 Dinero.de(v.get("UIT").multiply(v.get("TOPE_OPERACION_UIT"))),
                 v.get("TASA_MORATORIA_MAX").setScale(2, RoundingMode.HALF_EVEN),
                 v.get("DIAS_AVISO_AVAL").intValueExact(),
-                v.get("DIAS_ACTIVACION_AVAL").intValueExact()));
+                v.get("DIAS_ACTIVACION_AVAL").intValueExact(),
+                v.get("RETENCION_MAX_AVAL").intValueExact()));
     }
 }

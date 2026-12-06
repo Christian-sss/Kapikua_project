@@ -2,6 +2,7 @@ package com.projects.kapikua_api.evaluacion.infrastructure.adapter.in.evento;
 
 import com.projects.kapikua_api.evaluacion.application.port.in.ActualizarHistorialUseCase;
 import com.projects.kapikua_api.shared.evento.EventosCredito.AtrasoDetectado;
+import com.projects.kapikua_api.shared.evento.EventosCredito.AvalReembolsado;
 import com.projects.kapikua_api.shared.evento.EventosCredito.PrestamoDesembolsado;
 import com.projects.kapikua_api.shared.evento.EventosCredito.PrestamoPagado;
 import org.springframework.context.event.EventListener;
@@ -28,5 +29,10 @@ class OyenteEventosCredito {
     @EventListener
     void alPagarse(PrestamoPagado e) {
         historial.registrarCreditoPagado(e.usuarioId(), e.pagadoPorAval());
+    }
+
+    @EventListener
+    void alReembolsarAlAval(AvalReembolsado e) {
+        historial.registrarReembolsoAval(e.usuarioId());
     }
 }

@@ -82,16 +82,46 @@ public final class Prestamo {
                 EstadoPrestamo.VIGENTE, ahora, null, cronograma.cuotas().stream().map(Cuota::programada).toList(), false);
     }
 
-    public static Prestamo reconstituir(Long id, Long ofertaId, UsuarioId usuarioId, String codigoEntidad,
-                                        String codigoCreditoEfa, Dinero monto, BigDecimal tea, BigDecimal tcea,
-                                        int porcentajeRetencion, ConstanciaAceptacion constancia,
-                                        boolean cargoAutorizado, OffsetDateTime fechaAutorizacionCargo,
-                                        OffsetDateTime fechaRevocacionCargo, String estado,
-                                        OffsetDateTime fechaDesembolso, Long version, List<Cuota> cuotas,
-                                        boolean conPagosDeAval) {
-        return new Prestamo(id, ofertaId, usuarioId, codigoEntidad, codigoCreditoEfa, monto, tea, tcea,
-                porcentajeRetencion, constancia, cargoAutorizado, fechaAutorizacionCargo, fechaRevocacionCargo,
-                EstadoPrestamo.desdeNombre(estado), fechaDesembolso, version, cuotas, conPagosDeAval);
+    public static Prestamo reconstituir(
+            Long id,
+            Long ofertaId,
+            UsuarioId usuarioId,
+            String codigoEntidad,
+            String codigoCreditoEfa,
+            Dinero monto,
+            BigDecimal tea,
+            BigDecimal tcea,
+            int porcentajeRetencion,
+            ConstanciaAceptacion constancia,
+            boolean cargoAutorizado,
+            OffsetDateTime fechaAutorizacionCargo,
+            OffsetDateTime fechaRevocacionCargo,
+            String estado,
+            OffsetDateTime fechaDesembolso,
+            Long version,
+            List<Cuota> cuotas,
+            boolean conPagosDeAval
+    ) {
+        return new Prestamo(
+                id,
+                ofertaId,
+                usuarioId,
+                codigoEntidad,
+                codigoCreditoEfa,
+                monto,
+                tea,
+                tcea,
+                porcentajeRetencion,
+                constancia,
+                cargoAutorizado,
+                fechaAutorizacionCargo,
+                fechaRevocacionCargo,
+                EstadoPrestamo.desdeNombre(estado),
+                fechaDesembolso,
+                version,
+                cuotas,
+                conPagosDeAval
+        );
     }
 
     public boolean estaActivo() {
@@ -136,10 +166,25 @@ public final class Prestamo {
         if (!cargoAutorizado || !estaActivo()) return Dinero.CERO;
         var objetivo = cuotaObjetivo();
         if (objetivo.isEmpty()) return Dinero.CERO;
-        var porcentaje = Dinero.de(cobro.valor().multiply(BigDecimal.valueOf(porcentajeRetencion))
-                .divide(CIEN, 2, RoundingMode.HALF_EVEN));
+        var porcentaje = porcentajeDe(cobro);
         var falta = objetivo.get().faltaPorApartar();
         return porcentaje.menorQue(falta) ? porcentaje : falta;
+    }
+
+    /** El porcentaje de retención autorizado aplicado a un cobro. */
+    public Dinero porcentajeDe(Dinero cobro) {
+        return Dinero.de(cobro.valor().multiply(BigDecimal.valueOf(porcentajeRetencion))
+                .divide(CIEN, 2, RoundingMode.HALF_EVEN));
+    }
+
+    /**
+     * Retención transferida al aval para reembolsarle (RN-33). Vale también con el préstamo pagado; se asocia a la
+     * cuota que se está cubriendo o, si ya no hay, a la última.
+     */
+    public void registrarReembolsoAval(Long transaccionVentaId, Dinero monto, OffsetDateTime ahora) {
+        if (monto.esCero()) throw new IllegalArgumentException("El reembolso al aval debe ser mayor que cero");
+        var cuota = cuotaObjetivo().orElseGet(cuotas::getLast);
+        retencionesNuevas.add(new Retencion(cuota.getId(), transaccionVentaId, Origen.REEMBOLSO_AVAL, monto, ahora));
     }
 
     public Result<Dinero, ErrorCredito> registrarRetencion(Long transaccionVentaId, Dinero apartado, OffsetDateTime ahora) {

@@ -6,6 +6,7 @@ import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.UsuarioId;
 
 import java.time.OffsetDateTime;
+import java.util.Objects;
 import java.util.Optional;
 
 public record ContextoEvaluacion(
@@ -22,8 +23,9 @@ public record ContextoEvaluacion(
         return ofertaViable.orElseThrow();
     }
 
-    public boolean requiereAval() {
-        return ofertaViable.map(OfertaViable::requiereAval).orElse(false);
+    /** Monto de la oferta mejorada con aval, si el nivel la permite y mejora la oferta sin aval (RN-13, RN-21). */
+    public Optional<Dinero> montoConAval() {
+        return ofertaViable.flatMap(OfertaViable::montoConAval);
     }
 
     public boolean requiereAjustePorRiesgo() {
@@ -35,9 +37,19 @@ public record ContextoEvaluacion(
         return score < reglas.scoreApto() || clasificacion == ClasificacionSbs.CPP;
     }
 
-    public record OfertaViable(CondicionesSugeridas condiciones, Dinero cuotaMinima, boolean requiereAval) {
+    public record OfertaViable(CondicionesSugeridas condiciones, Dinero cuotaMinima, Optional<Dinero> montoConAval) {
+        public OfertaViable {
+            Objects.requireNonNull(condiciones);
+            Objects.requireNonNull(montoConAval);
+        }
+
         public boolean cuotaInsuficiente() {
             return condiciones.cuota().menorQue(cuotaMinima);
+        }
+
+        /** El mayor monto que se ofrece: con aval si existe esa opción; si no, sin aval. */
+        public Dinero mejorMonto() {
+            return montoConAval.orElse(condiciones.monto());
         }
     }
 }

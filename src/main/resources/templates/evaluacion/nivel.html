@@ -20,15 +20,22 @@
                     <div><h2 id="t-nivel">Tu nivel: <span class="badge level" th:text="'Nivel ' + ${n.nivel()} + ' de ' + ${n.nivelMaximo()}">Nivel 1</span></h2>
                         <p class="card-sub">La cuota de tu crédito no supera el 30 % de lo que cobras por semana con Kapikua.</p></div>
                 </div>
-                <ol class="ladder" th:style="'grid-template-columns: repeat(' + ${n.nivelMaximo()} + ', 1fr)'">
+                <ol class="ladder" th:style="'grid-template-columns: repeat(' + ${#lists.size(n.escalones())} + ', 1fr)'">
                     <li th:each="e : ${n.escalones()}"
                         th:classappend="${e.nivel() == n.nivel()} ? 'is-current' : (${e.nivel() < n.nivel()} ? 'is-done' : '')">
                         <b th:text="'Nivel ' + ${e.nivel()}">Nivel</b>
                         <ul class="ladder-cond">
-                            <li th:text="${e.porcentajeCapacidad().stripTrailingZeros().toPlainString()} + ' % de tu capacidad'"></li>
+                            <th:block th:if="${e.esArranque()}">
+                                <li th:text="'Hasta ' + ${e.topeSinAval()} + ' sin aval'"></li>
+                                <li th:text="'Hasta ' + ${e.topeConAval()} + ' con aval'"></li>
+                            </th:block>
+                            <th:block th:unless="${e.esArranque()}">
+                                <li th:text="${e.porcentajeCapacidad().stripTrailingZeros().toPlainString()} + ' % de tu capacidad' + (${e.ofreceAval()} ? ' con aval' : '')"></li>
+                                <li th:if="${e.ofreceAval()}" th:text="${e.porcentajeSinAval().stripTrailingZeros().toPlainString()} + ' % sin aval'"></li>
+                            </th:block>
                             <li th:text="${n.cuotasMinimas()} + '–' + ${e.maxCuotas()} + ' cuotas'"></li>
                             <li th:text="'TEA ' + ${e.tea().stripTrailingZeros().toPlainString()} + ' %'"></li>
-                            <li th:text="${e.requiereAval()} ? 'Con aval' : 'Sin aval'"></li>
+                            <li th:text="${e.ofreceAval()} ? 'Aval opcional' : 'Sin aval'"></li>
                         </ul>
                     </li>
                 </ol>
@@ -46,8 +53,7 @@
                             <div><dt>Parte de tu capacidad de pago que te confiamos</dt><dd th:text="${n.porcentajeCapacidad().stripTrailingZeros().toPlainString()} + ' %'"></dd></div>
                             <div><dt>Cuotas semanales</dt><dd th:text="'de ' + ${n.cuotasMinimas()} + ' a ' + ${n.maxCuotas()}"></dd></div>
                             <div><dt>Tasa efectiva anual (TEA)</dt><dd th:text="${n.tea().stripTrailingZeros().toPlainString()} + ' %'"></dd></div>
-                            <div th:if="${n.requiereAval()}"><dt>Necesitas un aval</dt><dd><span class="marca" th:classappend="${n.requiereAval()} ? 'si' : 'no'"
-                                th:title="${n.requiereAval()} ? 'Sí' : 'No'"><th:block th:if="${n.requiereAval()}"><svg th:replace="~{fragmentos :: icono('i-check')}"></svg></th:block><span class="sr-only" th:text="${n.requiereAval()} ? 'Sí' : 'No'"></span></span></dd></div>
+                            <div th:if="${n.ofreceAval()}"><dt>Aval</dt><dd>Opcional: con un aval te ofrecemos más monto</dd></div>
                         </dl>
                     </section>
 
@@ -63,8 +69,7 @@
                             <div><dt>Te confiaremos</dt><dd th:text="${n.siguiente().porcentajeCapacidad().stripTrailingZeros().toPlainString()} + ' % de tu capacidad'"></dd></div>
                             <div><dt>Hasta</dt><dd th:text="${n.siguiente().maxCuotas()} + ' cuotas'"></dd></div>
                             <div><dt>TEA</dt><dd th:text="${n.siguiente().tea().stripTrailingZeros().toPlainString()} + ' %'"></dd></div>
-                            <div th:if="${n.siguiente().requiereAval()}"><dt>Aval</dt><dd><span class="marca" th:classappend="${n.siguiente().requiereAval()} ? 'si' : 'no'"
-                                th:title="${n.siguiente().requiereAval()} ? 'Sí' : 'Ya no lo necesitas'"><th:block th:if="${n.siguiente().requiereAval()}"><svg th:replace="~{fragmentos :: icono('i-check')}"></svg></th:block><span class="sr-only" th:text="${n.siguiente().requiereAval()} ? 'Sí' : 'Ya no lo necesitas'"></span></span></dd></div>
+                            <div><dt>Aval</dt><dd th:text="${n.siguiente().ofreceAval()} ? 'Opcional, mejora tu oferta' : 'Ya no se usa'"></dd></div>
                         </dl>
                     </section>
             </div>

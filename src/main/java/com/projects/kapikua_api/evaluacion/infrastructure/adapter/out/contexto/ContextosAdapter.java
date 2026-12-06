@@ -1,6 +1,6 @@
 package com.projects.kapikua_api.evaluacion.infrastructure.adapter.out.contexto;
 
-import com.projects.kapikua_api.billetera.service.ConsultaBilleteraService;
+import com.projects.kapikua_api.billetera.application.port.in.ConsultarCobrosUseCase;
 import com.projects.kapikua_api.evaluacion.application.port.out.CobrosCliente;
 import com.projects.kapikua_api.evaluacion.application.port.out.IdentidadCliente;
 import com.projects.kapikua_api.evaluacion.domain.model.CobrosDelPeriodo;
@@ -14,9 +14,9 @@ import java.util.Optional;
 
 @Component
 class CobrosClienteAdapter implements CobrosCliente {
-    private final ConsultaBilleteraService billetera;
+    private final ConsultarCobrosUseCase billetera;
 
-    CobrosClienteAdapter(ConsultaBilleteraService billetera) {
+    CobrosClienteAdapter(ConsultarCobrosUseCase billetera) {
         this.billetera = billetera;
     }
 

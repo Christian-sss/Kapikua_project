@@ -35,6 +35,6 @@ final class OfertaPendienteEfa extends EstadoOferta {
 
     @Override
     ErrorCredito errorAlAceptar(Oferta oferta, OffsetDateTime ahora, ZoneId zona) {
-        return ahora.isBefore(oferta.finVigencia(zona)) ? errorEstado() : new ErrorCredito.OfertaNoVigente();
+        return oferta.vigenteEn(ahora, zona) ? errorEstado() : new ErrorCredito.OfertaNoVigente();
     }
 }

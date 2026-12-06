@@ -48,7 +48,7 @@ class EvaluacionPersistenceAdapter implements EvaluacionRepositoryPort {
             j.cuotaSugerida = c.cuota().valor();
             j.porcentajeRetencion = BigDecimal.valueOf(c.porcentajeRetencion());
         }
-        j.requiereAval = e.requiereAval();
+        j.montoSugeridoConAval = e.montoConAval().map(Dinero::valor).orElse(null);
         j.motivo = e.motivo().isEmpty() ? null : e.motivo();
         j.factores = JSON.writeValueAsString(e.factores());
         j.fecha = e.fecha();
@@ -66,7 +66,8 @@ class EvaluacionPersistenceAdapter implements EvaluacionRepositoryPort {
                         Dinero.de(j.cuotaSugerida), j.porcentajeRetencion.intValue());
         var solicitud = new SolicitudCredito(Dinero.de(j.montoSolicitado), j.cuotasSolicitadas, j.destino);
         var detalleScore = new Evaluacion.DetalleScore(j.score, JSON.readValue(j.factores, FACTORES));
-        var decision = new DecisionRecomendacion(j.recomendacion, condiciones, j.requiereAval, j.motivo);
+        var decision = new DecisionRecomendacion(j.recomendacion, condiciones,
+                Optional.ofNullable(j.montoSugeridoConAval).map(Dinero::de), j.motivo);
         return new Evaluacion(j.id, new UsuarioId(j.usuarioId), solicitud, j.clasificacionSbs,
                 j.deudaTotalSistema == null ? null : Dinero.de(j.deudaTotalSistema), detalleScore, decision, j.fecha);
     }

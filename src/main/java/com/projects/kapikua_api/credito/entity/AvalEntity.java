@@ -37,6 +37,12 @@ public class AvalEntity {
     @Column(name = "porcentaje_retencion_autorizado", precision = 5, scale = 2)
     private BigDecimal porcentajeRetencionAutorizado;
 
+    @Column(name = "monto_pagado", nullable = false, precision = 12, scale = 2)
+    private BigDecimal montoPagado = BigDecimal.ZERO;
+
+    @Column(name = "monto_reembolsado", nullable = false, precision = 12, scale = 2)
+    private BigDecimal montoReembolsado = BigDecimal.ZERO;
+
     @Column(name = "fecha_invitacion", nullable = false)
     private OffsetDateTime fechaInvitacion;
 

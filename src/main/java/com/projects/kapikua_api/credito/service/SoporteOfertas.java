@@ -43,15 +43,15 @@ class SoporteOfertas {
         if (leida.isEmpty() || (usuario != null && !participa(leida.get(), usuario))) {
             return Result.err(new ErrorCredito.OfertaNoEncontrada());
         }
-        var r = reglas();
-        if (r instanceof Result.Err<ReglasCredito, ErrorCredito> err) return Result.err(err.error());
-        var plazo = ((Result.Ok<ReglasCredito, ErrorCredito>) r).valor().plazoRespuestaAval();
-        if (!leida.get().actualizarVencimientos(ahora(), clock.getZone(), plazo)) return Result.ok(leida.get());
-        return Result.ok(ejecutor.ejecutar(() -> {
-            var o = ofertas.porId(ofertaId).orElseThrow();
-            o.actualizarVencimientos(ahora(), clock.getZone(), plazo);
-            return ofertas.guardar(o);
-        }));
+        return reglas().map(r -> {
+            var plazo = r.plazoRespuestaAval();
+            if (!leida.get().actualizarVencimientos(ahora(), clock.getZone(), plazo)) return leida.get();
+            return ejecutor.ejecutar(() -> {
+                var o = ofertas.porId(ofertaId).orElseThrow();
+                o.actualizarVencimientos(ahora(), clock.getZone(), plazo);
+                return ofertas.guardar(o);
+            });
+        });
     }
 
     Result<ResultadoEvaluacion, ErrorCredito> evaluacionDe(Oferta oferta) {

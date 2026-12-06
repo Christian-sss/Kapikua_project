@@ -1,7 +1,7 @@
 package com.projects.kapikua_api.credito;
 
 import com.projects.kapikua_api.DatosDePrueba;
-import com.projects.kapikua_api.billetera.service.EnvioService;
+import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.CobranzaService;
 import com.projects.kapikua_api.credito.service.ConsultaCreditoService;
@@ -116,8 +116,8 @@ class CobranzaIntegracionTest {
     void cadaVentaApartaElPorcentajeParaLaCuota() {
         var e = prestamoConAval();
         leCompran(e.ana(), "500");
-        assertThat(apartado(e.ana().id())).isEqualByComparingTo("40.00");
-        assertThat(prestamo(e.ana().id()).cuotas().getFirst().getMontoApartado()).isEqualTo(Dinero.de("40"));
+        assertThat(apartado(e.ana().id())).isEqualByComparingTo("25.00");
+        assertThat(prestamo(e.ana().id()).cuotas().getFirst().getMontoApartado()).isEqualTo(Dinero.de("25"));
         assertThat(jdbc.queryForObject("""
                 select count(*) from credito.retencion r join credito.cuota c on c.id = r.cuota_id
                 where c.prestamo_id = ? and r.origen = 'DEUDOR'""", Integer.class, e.prestamoId())).isEqualTo(1);
@@ -166,8 +166,9 @@ class CobranzaIntegracionTest {
 
         cobranza.ejecutarCobroDiario(v1.plusDays(15));
         assertThat(estadoAval(e.prestamoId())).isEqualTo("ACTIVADO");
+        // RN-26: un atraso de 9 a 30 días baja un nivel, del 1 al 0.
         assertThat(jdbc.queryForObject("select nivel from evaluacion.historial_crediticio where usuario_id = ?",
-                Integer.class, e.ana().id().valor())).isEqualTo(1);
+                Integer.class, e.ana().id().valor())).isEqualTo(0);
 
         var vencido = prestamo(e.ana().id()).vencido();
         leCompran(e.luis(), "3000");
@@ -176,6 +177,22 @@ class CobranzaIntegracionTest {
         if (despues != null) {
             assertThat(despues.vencido().menorQue(vencido)).isTrue();
         }
+
+        // RN-33: lo que pagó el aval es deuda de Ana con Luis, sin intereses; Ana puede reembolsarle por adelantado.
+        var pagado = jdbc.queryForObject("""
+                select a.monto_pagado from credito.aval a join credito.prestamo p on p.oferta_id = a.oferta_id
+                where p.id = ? and a.estado <> 'RECHAZADO'""", BigDecimal.class, e.prestamoId());
+        assertThat(pagado).isPositive();
+        assertThat(consultar.panel(e.ana().id()).deudaConAval().pendiente()).isEqualTo(Dinero.de(pagado));
+        assertThat(consultar.panel(e.luis().id()).garantias())
+                .anySatisfy(g -> assertThat(g.pagado()).isEqualTo(Dinero.de(pagado)));
+
+        datos.fondear(e.ana().id(), "1000");
+        var saldoLuis = datos.saldo(e.luis().id());
+        assertThat(ok(cobranza.reembolsarAvalPorAdelantado(e.ana().id(), null))).isEqualTo(Dinero.CERO);
+        assertThat(datos.saldo(e.luis().id())).isEqualByComparingTo(saldoLuis.add(pagado));
+        assertThat(consultar.panel(e.ana().id()).deudaConAval()).isNull();
+        assertThat(cobranza.reembolsarAvalPorAdelantado(e.ana().id(), null).esOk()).isFalse();
     }
 
     @Test
@@ -225,9 +242,9 @@ class CobranzaIntegracionTest {
     void revocarElCargoAutomatico() {
         var e = prestamoConAval();
         leCompran(e.ana(), "500");
-        assertThat(apartado(e.ana().id())).isEqualByComparingTo("40.00");
+        assertThat(apartado(e.ana().id())).isEqualByComparingTo("25.00");
 
-        assertThat(ok(pagos.revocarCargo(e.ana().id()))).isEqualTo(Dinero.de("40"));
+        assertThat(ok(pagos.revocarCargo(e.ana().id()))).isEqualTo(Dinero.de("25"));
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");
         leCompran(e.ana(), "500");
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");

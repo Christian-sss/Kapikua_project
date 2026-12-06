@@ -63,6 +63,9 @@ public class OfertaEntity {
     @Column(name = "motivo_denegacion", length = 255)
     private String motivoDenegacion;
 
+    @Column(name = "con_aval")
+    private Boolean conAval;
+
     @Column(nullable = false)
     private OffsetDateTime fecha;
 

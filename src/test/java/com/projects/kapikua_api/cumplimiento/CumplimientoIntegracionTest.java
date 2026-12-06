@@ -1,8 +1,8 @@
 package com.projects.kapikua_api.cumplimiento;
 
 import com.projects.kapikua_api.DatosDePrueba;
-import com.projects.kapikua_api.billetera.service.EnvioService;
-import com.projects.kapikua_api.billetera.error.ErrorBilletera;
+import com.projects.kapikua_api.billetera.application.service.EnvioService;
+import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.cumplimiento.dto.ResumenAlerta;
 import com.projects.kapikua_api.cumplimiento.dto.VistaReclamo;
 import com.projects.kapikua_api.cumplimiento.service.ReclamoService;

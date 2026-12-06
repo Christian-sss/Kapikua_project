@@ -9,11 +9,12 @@ import com.projects.kapikua_api.evaluacion.application.port.out.HistorialReposit
 import com.projects.kapikua_api.evaluacion.application.port.out.IdentidadCliente;
 import com.projects.kapikua_api.evaluacion.application.port.out.ParametrosPolitica;
 import com.projects.kapikua_api.evaluacion.domain.error.ErrorEvaluacion;
+import com.projects.kapikua_api.evaluacion.domain.model.AvalCalificado;
 import com.projects.kapikua_api.evaluacion.domain.model.Evaluacion;
 import com.projects.kapikua_api.evaluacion.domain.model.HistorialCrediticio;
-import com.projects.kapikua_api.evaluacion.domain.model.InformeCentral;
 import com.projects.kapikua_api.evaluacion.domain.model.ParametrosCredito;
 import com.projects.kapikua_api.evaluacion.domain.service.PoliticaCredito;
+import com.projects.kapikua_api.evaluacion.domain.service.PoliticaCredito.SolicitudElegible;
 import com.projects.kapikua_api.evaluacion.domain.model.SolicitudCredito;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -66,47 +67,43 @@ public class EvaluarSolicitudService implements EvaluarSolicitudUseCase {
         if (datos.isEmpty()) return Result.err(new ErrorEvaluacion.UsuarioNoEncontrado());
 
         var hoy = LocalDate.now(clock);
-        var p = parametros.vigentes(hoy);
-        if (p instanceof Result.Err<ParametrosCredito, ErrorEvaluacion> err) return Result.err(err.error());
-        var politica = ((Result.Ok<ParametrosCredito, ErrorEvaluacion>) p).valor();
+        return parametros.vigentes(hoy)
+                .flatMap(politica -> elegibilidad(usuarioId, solicitud, politica, hoy))
+                .flatMap(elegible -> central.consultar(datos.get().dni())
+                        .flatMap(informe -> PoliticaCredito.evaluar(usuarioId, elegible, informe, OffsetDateTime.now(clock))))
+                .map(evaluacion -> registrar(evaluacion, usuarioId, inicio));
+    }
 
+    private Result<SolicitudElegible, ErrorEvaluacion> elegibilidad(UsuarioId usuarioId, SolicitudCredito solicitud,
+                                                                    ParametrosCredito politica, LocalDate hoy) {
         var historial = historiales.porUsuario(usuarioId).orElseGet(() -> HistorialCrediticio.nuevo(usuarioId));
         var periodo = cobros.delPeriodo(usuarioId, hoy, politica.usoMinimo().periodoCobrosSemanas());
         if (periodo.isEmpty()) return Result.err(new ErrorEvaluacion.UsuarioNoEncontrado());
+        if (PoliticaCredito.ubicarNivelDeArranque(historial, periodo.get(), politica)) {
+            var ubicado = historial;
+            historial = transaccion.execute(estado -> historiales.guardar(ubicado));
+        }
+        return PoliticaCredito.verificarElegibilidad(solicitud, periodo.get(), historial, politica);
+    }
 
-        var elegible = PoliticaCredito.verificarElegibilidad(solicitud, periodo.get(), historial, politica);
-        if (elegible instanceof Result.Err<Void, ErrorEvaluacion> err) return Result.err(err.error());
-
-        var informe = central.consultar(datos.get().dni());
-        if (informe instanceof Result.Err<InformeCentral, ErrorEvaluacion> err) return Result.err(err.error());
-
-        var resultado = PoliticaCredito.evaluar(usuarioId, solicitud, periodo.get(),
-                ((Result.Ok<InformeCentral, ErrorEvaluacion>) informe).valor(), historial, politica,
-                OffsetDateTime.now(clock));
-
-        return switch (resultado) {
-            case Result.Err<Evaluacion, ErrorEvaluacion> err -> Result.err(err.error());
-            case Result.Ok<Evaluacion, ErrorEvaluacion> ok -> {
-                var guardada = transaccion.execute(estado -> {
-                    var e = evaluaciones.registrar(ok.valor());
-                    publicador.publicarTodos(e.eventos());
-                    return e;
-                });
-                log.info("Evaluación {} del usuario {}: {} (score {}) en {} ms", guardada.id(), usuarioId.valor(),
-                        guardada.recomendacion(), guardada.score(), (System.nanoTime() - inicio) / 1_000_000);
-                yield Result.ok(ResultadoEvaluacion.de(guardada));
-            }
-        };
+    private ResultadoEvaluacion registrar(Evaluacion evaluacion, UsuarioId usuarioId, long inicio) {
+        var guardada = transaccion.execute(estado -> {
+            var e = evaluaciones.registrar(evaluacion);
+            publicador.publicarTodos(e.eventos());
+            return e;
+        });
+        log.info("Evaluación {} del usuario {}: {} (score {}) en {} ms", guardada.id(), usuarioId.valor(),
+                guardada.recomendacion(), guardada.score(), (System.nanoTime() - inicio) / 1_000_000);
+        return ResultadoEvaluacion.de(guardada);
     }
 
     @Override
-    public Result<Void, ErrorEvaluacion> evaluarAval(UsuarioId avalId) {
+    public Result<AvalCalificado, ErrorEvaluacion> evaluarAval(UsuarioId avalId) {
         var datos = identidad.datos(avalId);
         if (datos.isEmpty()) return Result.err(new ErrorEvaluacion.AvalIdentidadNoValidada());
-        var informe = central.consultar(datos.get().dni());
-        if (informe instanceof Result.Err<InformeCentral, ErrorEvaluacion> err) return Result.err(err.error());
-        var historial = historiales.porUsuario(avalId).orElseGet(() -> HistorialCrediticio.nuevo(avalId));
-        return PoliticaCredito.evaluarAval(datos.get().identidadValidada(),
-                ((Result.Ok<InformeCentral, ErrorEvaluacion>) informe).valor(), historial);
+        return central.consultar(datos.get().dni()).flatMap(informe -> {
+            var historial = historiales.porUsuario(avalId).orElseGet(() -> HistorialCrediticio.nuevo(avalId));
+            return PoliticaCredito.evaluarAval(datos.get().identidadValidada(), informe, historial);
+        });
     }
 }

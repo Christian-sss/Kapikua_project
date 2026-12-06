@@ -65,8 +65,8 @@ class EvaluacionJpa {
     @Column(name = "porcentaje_retencion", precision = 5, scale = 2)
     BigDecimal porcentajeRetencion;
 
-    @Column(name = "requiere_aval", nullable = false)
-    boolean requiereAval;
+    @Column(name = "monto_sugerido_con_aval", precision = 12, scale = 2)
+    BigDecimal montoSugeridoConAval;
 
     @Column(length = 255)
     String motivo;

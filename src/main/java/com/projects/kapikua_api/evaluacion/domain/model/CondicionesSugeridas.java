@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.evaluacion.domain.model;
 
 import com.projects.kapikua_api.shared.Dinero;
+import com.projects.kapikua_api.shared.MatematicaFinanciera;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -28,5 +29,15 @@ public record CondicionesSugeridas(
 
     public boolean hayOferta() {
         return cuotas > 0;
+    }
+
+    /**
+     * Las mismas condiciones con otro monto: igual número de cuotas, TEA y retención, con la cuota recalculada
+     * por sistema francés. Así se obtiene la oferta con aval a partir de la oferta sin aval.
+     */
+    public CondicionesSugeridas conMonto(Dinero otroMonto) {
+        if (!hayOferta()) throw new IllegalStateException("Sin oferta no hay condiciones que recalcular");
+        var nuevaCuota = MatematicaFinanciera.cuota(otroMonto, MatematicaFinanciera.tasaSemanal(tea), cuotas);
+        return new CondicionesSugeridas(otroMonto, cuotas, tea, nuevaCuota, porcentajeRetencion);
     }
 }

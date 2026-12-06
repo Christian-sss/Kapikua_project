@@ -16,8 +16,10 @@ final class RecomendacionAptoConAjuste implements EstrategiaRecomendacion {
 
     private static String motivo(ContextoEvaluacion contexto) {
         if (!contexto.requiereAjustePorRiesgo()) {
+            var oferta = contexto.oferta();
+            var conAval = oferta.montoConAval().map(m -> " sin aval o hasta " + m + " con aval").orElse("");
             return "El monto solicitado supera el límite de la política: se ofrece hasta "
-                    + contexto.oferta().condiciones().monto() + ".";
+                    + oferta.condiciones().monto() + conAval + ".";
         }
         var score = contexto.detalleScore().puntaje();
         var causa = score < contexto.reglas().scoreApto() ? "Score de " + score

@@ -34,15 +34,15 @@ class DecisionEntidad {
     }
 
     Result<Void, ErrorCredito> pedirSiEstaLista(Long ofertaId) {
-        var cargada = soporte.actualizada(ofertaId, null);
-        if (cargada instanceof Result.Err<Oferta, ErrorCredito> err) return Result.err(err.error());
-        var oferta = ((Result.Ok<Oferta, ErrorCredito>) cargada).valor();
-        var ev = soporte.evaluacionDe(oferta);
-        if (ev instanceof Result.Err<ResultadoEvaluacion, ErrorCredito> err) return Result.err(err.error());
-        var evaluacion = ((Result.Ok<ResultadoEvaluacion, ErrorCredito>) ev).valor();
-        if (!oferta.listaParaEfa(evaluacion.requiereAval())) return Result.ok();
+        return soporte.actualizada(ofertaId, null)
+                .flatMap(oferta -> soporte.evaluacionDe(oferta)
+                        .flatMap(evaluacion -> pedirDecisionEfa(ofertaId, oferta, evaluacion)));
+    }
 
-        var c = evaluacion.condiciones();
+    private Result<Void, ErrorCredito> pedirDecisionEfa(Long ofertaId, Oferta oferta, ResultadoEvaluacion evaluacion) {
+        if (!oferta.listaParaEfa()) return Result.ok();
+
+        var c = evaluacion.condicionesElegidas(oferta.eligioConAval());
         var solicitud = new SolicitudEfa(clientes.dni(oferta.getUsuarioId()).orElseThrow(), c.monto(), c.cuotas(),
                 c.tea(), c.cuota(), evaluacion.score(), evaluacion.recomendacion(),
                 oferta.avalAceptado().flatMap(a -> clientes.dni(a.getUsuarioAvalId())).orElse(null));
@@ -51,8 +51,7 @@ class DecisionEntidad {
             log.warn("La entidad aliada no respondió para la oferta {}: queda PENDIENTE_EFA", ofertaId);
             return Result.err(err.error());
         }
-        var decision = ((Result.Ok<RespuestaEfa, ErrorCredito>) respuesta).valor();
-        return ejecutor.ejecutarResultado(() -> {
+        return respuesta.flatMap(decision -> ejecutor.ejecutarResultado(() -> {
             var o = ofertas.porId(ofertaId).orElseThrow();
             var ahora = soporte.ahora();
             var aplicada = switch (decision) {
@@ -61,6 +60,6 @@ class DecisionEntidad {
             };
             if (aplicada.esOk()) ofertas.guardar(o);
             return aplicada.map(cambio -> null);
-        });
+        }));
     }
 }

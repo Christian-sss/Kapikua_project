@@ -139,9 +139,9 @@ class EvaluacionIntegracionTest {
 
         assertThat(milisegundos).isLessThan(3000);
         assertThat(r.recomendacion()).isEqualTo("APTO_CON_AJUSTE");
-        assertThat(r.condiciones().monto().valor()).isCloseTo(new BigDecimal("850"), within(new BigDecimal("3")));
+        assertThat(r.condiciones().monto().valor()).isCloseTo(new BigDecimal("425"), within(new BigDecimal("3")));
+        assertThat(r.montoConAval().orElseThrow().valor()).isCloseTo(new BigDecimal("850"), within(new BigDecimal("3")));
         assertThat(r.condiciones().tea()).isEqualByComparingTo("95");
-        assertThat(r.requiereAval()).isTrue();
 
         var guardada = consultar.porId(r.evaluacionId()).orElseThrow();
         assertThat(guardada).usingRecursiveComparison().ignoringFields("fecha").isEqualTo(r);
@@ -183,6 +183,8 @@ class EvaluacionIntegracionTest {
     void unCreditoPagadoATiempoSubeDeNivelYCambiaLasCondiciones() {
         var u = cliente('0', true);
         conHistoriaDeCobros(u);
+        // RN-08: ya cumple el uso del nivel 1, así que su primer crédito fue en el nivel 1.
+        jdbc.update("insert into evaluacion.historial_crediticio (usuario_id, nivel) values (?, 1)", u.valor());
         transaccion.executeWithoutResult(s -> {
             eventos.publishEvent(new EventosCredito.PrestamoDesembolsado(u, "EFA-C-1"));
             eventos.publishEvent(new EventosCredito.AtrasoDetectado(u, 1L, 3));
@@ -197,19 +199,24 @@ class EvaluacionIntegracionTest {
 
         var r = ok(evaluar.evaluar(u, solicitud("3000", 12)));
         assertThat(r.condiciones().tea()).isEqualByComparingTo("90");
-        assertThat(r.condiciones().monto().valor()).isGreaterThan(new BigDecimal("2000"));
+        // Nivel 2: sin aval se aplica la mitad del porcentaje del nivel (RN-13).
+        assertThat(r.condiciones().monto().valor()).isGreaterThan(new BigDecimal("1000"));
+        assertThat(r.montoConAval().orElseThrow().valor()).isGreaterThan(new BigDecimal("2000"));
     }
 
     @Test
     void siPagaElAvalElClienteQuedaBloqueadoYEsNoApto() {
         var u = cliente('0', true);
         conHistoriaDeCobros(u);
+        // RN-08: ya cumple el uso del nivel 1, así que su primer crédito fue en el nivel 1.
+        jdbc.update("insert into evaluacion.historial_crediticio (usuario_id, nivel) values (?, 1)", u.valor());
         transaccion.executeWithoutResult(s -> {
             eventos.publishEvent(new EventosCredito.PrestamoDesembolsado(u, "EFA-C-2"));
             eventos.publishEvent(new EventosCredito.AtrasoDetectado(u, 2L, 16));
             eventos.publishEvent(new EventosCredito.PrestamoPagado(u, 2L, true));
         });
-        var r = ok(evaluar.evaluar(u, solicitud("500", 8)));
+        // El atraso de 16 días lo bajó al nivel 0, que admite hasta 4 cuotas.
+        var r = ok(evaluar.evaluar(u, solicitud("500", 4)));
         assertThat(r.recomendacion()).isEqualTo("NO_APTO");
         assertThat(r.motivo()).contains("bloqueo interno");
         assertThat(err(evaluar.evaluarAval(u))).isInstanceOf(ErrorEvaluacion.AvalClasificacionNoNormal.class);

@@ -6,6 +6,7 @@ import com.projects.kapikua_api.credito.repository.PrestamoRepository;
 import com.projects.kapikua_api.credito.model.ReglasCredito;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.dto.AvalVista;
+import com.projects.kapikua_api.credito.dto.DeudaConAval;
 import com.projects.kapikua_api.credito.dto.DetalleOferta;
 import com.projects.kapikua_api.credito.dto.DetallePrestamo;
 import com.projects.kapikua_api.credito.dto.Garantia;
@@ -24,6 +25,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 @Service
 public class ConsultaCreditoService {
@@ -53,49 +55,60 @@ public class ConsultaCreditoService {
         var plazo = plazoAval();
         var invitaciones = ofertas.conInvitacionPendientePara(usuarioId).stream()
                 .map(o -> soporte.actualizada(o.getId(), usuarioId))
-                .filter(r -> r instanceof Result.Ok)
-                .map(r -> ((Result.Ok<Oferta, ErrorCredito>) r).valor())
+                .flatMap(r -> r instanceof Result.Ok<Oferta, ErrorCredito> ok ? Stream.of(ok.valor()) : Stream.empty())
                 .flatMap(o -> o.invitacionPendientePara(usuarioId).stream().map(a -> new InvitacionPendiente(o.getId(),
                         clientes.nombreEnmascarado(o.getUsuarioId()), montoSugerido(o),
                         a.venceEn(plazo, o.finVigencia(clock.getZone())))))
                 .toList();
-        var garantias = prestamos.idsQueRespalda(usuarioId).stream()
+        var garantias = prestamos.idsRespaldadosOConReembolsoPendiente(usuarioId).stream()
                 .map(prestamos::porId).flatMap(Optional::stream)
-                .map(p -> {
-                    var aval = ofertas.porId(p.getOfertaId()).flatMap(Oferta::avalAceptadoOActivo).orElseThrow();
-                    return new Garantia(p.getId(), clientes.nombreEnmascarado(p.getUsuarioId()), aval.getEstado(), p.getEstado(),
-                            p.getMonto(), p.cuotasVencidas().size(), p.totalVencido(), aval.getFechaAviso());
-                })
+                .flatMap(p -> ofertas.porId(p.getOfertaId()).stream()
+                        .flatMap(o -> o.getAvales().stream())
+                        .filter(a -> a.getUsuarioAvalId().equals(usuarioId)
+                                && (a.tieneGarantia() || a.tieneDeudaPendiente()))
+                        .limit(1)
+                        .map(aval -> new Garantia(p.getId(), clientes.nombreEnmascarado(p.getUsuarioId()),
+                                aval.getEstado(), p.getEstado(), p.getMonto(), p.cuotasVencidas().size(),
+                                p.totalVencido(), aval.getFechaAviso(), aval.getMontoPagado(),
+                                aval.getMontoReembolsado())))
                 .toList();
-        return new PanelCredito(prestamo, oferta, invitaciones, garantias);
+        return new PanelCredito(prestamo, oferta, invitaciones, garantias, deudaConAval(usuarioId));
+    }
+
+    private DeudaConAval deudaConAval(UsuarioId deudor) {
+        return ofertas.conDeudaConAvalDe(deudor).flatMap(ofertas::porId).flatMap(Oferta::avalConDeuda)
+                .map(a -> new DeudaConAval(clientes.nombreEnmascarado(a.getUsuarioAvalId()), a.getMontoPagado(),
+                        a.getMontoReembolsado(), a.deudaPendiente()))
+                .orElse(null);
     }
 
     public Result<DetalleOferta, ErrorCredito> oferta(UsuarioId usuarioId, Long ofertaId) {
-        var cargada = soporte.actualizada(ofertaId, usuarioId);
-        if (cargada instanceof Result.Err<Oferta, ErrorCredito> err) return Result.err(err.error());
-        var o = ((Result.Ok<Oferta, ErrorCredito>) cargada).valor();
-        if (!o.getUsuarioId().equals(usuarioId)) return Result.err(new ErrorCredito.OfertaNoEncontrada());
-        var ev = soporte.evaluacionDe(o);
-        if (ev instanceof Result.Err<ResultadoEvaluacion, ErrorCredito> err) return Result.err(err.error());
-        var e = ((Result.Ok<ResultadoEvaluacion, ErrorCredito>) ev).valor();
+        return soporte.actualizada(ofertaId, usuarioId).flatMap(o -> o.getUsuarioId().equals(usuarioId)
+                ? soporte.evaluacionDe(o).map(e -> detalleDeOferta(o, e))
+                : Result.err(new ErrorCredito.OfertaNoEncontrada()));
+    }
 
+    private DetalleOferta detalleDeOferta(Oferta o, ResultadoEvaluacion e) {
         var plazo = plazoAval();
         var avales = o.getAvales().stream().map(a -> new AvalVista(clientes.nombreEnmascarado(a.getUsuarioAvalId()),
                 a.getEstado(), a.esPendiente() ? a.venceEn(plazo, o.finVigencia(clock.getZone())) : null))
                 .toList();
         var confirmada = o.getCondiciones() != null;
-        var c = e.condiciones();
-        return Result.ok(new DetalleOferta(o.getId(), o.getEstado(), e.recomendacion(), e.motivo(),
+        var c = e.condicionesElegidas(o.eligioConAval());
+        var conAval = e.condicionesConAval();
+        return new DetalleOferta(o.getId(), o.getEstado(), e.recomendacion(), e.motivo(),
                 confirmada ? o.getCondiciones().monto() : c.monto(),
                 confirmada ? o.getCondiciones().cuotas() : c.cuotas(),
                 confirmada ? o.getCondiciones().tea() : c.tea(),
                 confirmada ? o.getCondiciones().cuota() : c.cuota(),
-                confirmada, e.requiereAval(), avales, o.getVigenteHasta(), o.getMotivoDenegacion(),
-                o.esperaDecisionEfa() && e.requiereAval() && o.avalAceptado().isEmpty()
-                        && o.getAvales().stream().noneMatch(Aval::enCurso),
-                o.listaParaEfa(e.requiereAval()),
+                confirmada, e.condiciones().monto(), e.condiciones().cuota(),
+                conAval.map(x -> x.monto()).orElse(null),
+                conAval.map(x -> x.cuota()).orElse(null),
+                o.getConAval(), avales, o.getVigenteHasta(), o.getMotivoDenegacion(),
+                e.ofreceAval() && o.puedeElegir(),
+                o.listaParaEfa(),
                 o.estaConfirmada(),
-                o.getCondiciones()));
+                o.getCondiciones());
     }
 
     private DetallePrestamo detalle(Prestamo p) {

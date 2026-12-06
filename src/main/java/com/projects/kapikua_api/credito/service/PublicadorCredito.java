@@ -33,10 +33,16 @@ public class PublicadorCredito {
         }
     }
 
-    public void prestamoPagado(Prestamo prestamo) {
+    /** {@code debeAlAval}: el aval pagó cuotas y el deudor aún no se las reembolsa del todo. */
+    public void prestamoPagado(Prestamo prestamo, boolean debeAlAval) {
         guardado(prestamo);
         publicador.publicar(new EventosCredito.PrestamoPagado(prestamo.getUsuarioId(), prestamo.getId(),
-                prestamo.isConPagosDeAval()));
+                debeAlAval));
+    }
+
+    public void avalReembolsado(Prestamo prestamo) {
+        guardado(prestamo);
+        publicador.publicar(new EventosCredito.AvalReembolsado(prestamo.getUsuarioId(), prestamo.getId()));
     }
 
     public void atrasoDetectado(Prestamo prestamo, int dias) {

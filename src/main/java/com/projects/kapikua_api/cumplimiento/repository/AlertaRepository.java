@@ -18,13 +18,13 @@ import java.util.Optional;
 @Repository
 public class AlertaRepository {
     private static final String COLUMNAS = """
-            select id, billetera_id, transaccion_id, regla, detalle, estado, comentario, revisado_por, fecha, fecha_revision
+            select id, billetera_id, transaccion_id, referencia, regla, detalle, estado, comentario, revisado_por, fecha, fecha_revision
             from cumplimiento.alerta""";
 
     private static final RowMapper<Alerta> ALERTA = (rs, n) -> {
         var revisor = rs.getObject("revisado_por", Long.class);
-        return Alerta.reconstituir(rs.getLong("id"), rs.getLong("billetera_id"), rs.getLong("transaccion_id"),
-                ReglaAlerta.valueOf(rs.getString("regla")), rs.getString("detalle"),
+        return Alerta.reconstituir(rs.getLong("id"), rs.getLong("billetera_id"), rs.getObject("transaccion_id", Long.class),
+                rs.getString("referencia"), ReglaAlerta.valueOf(rs.getString("regla")), rs.getString("detalle"),
                 HoraLocal.leer(rs, "fecha"), EstadoAlerta.valueOf(rs.getString("estado")),
                 rs.getString("comentario"), revisor == null ? null : new UsuarioId(revisor),
                 HoraLocal.leer(rs, "fecha_revision"));
@@ -38,11 +38,12 @@ public class AlertaRepository {
 
     public boolean registrar(Alerta alerta) {
         return jdbc.sql("""
-                        insert into cumplimiento.alerta (billetera_id, transaccion_id, regla, detalle, fecha)
-                        values (:billetera, :transaccion, :regla, :detalle, :fecha)
-                        on conflict (transaccion_id, regla) do nothing""")
+                        insert into cumplimiento.alerta (billetera_id, transaccion_id, referencia, regla, detalle, fecha)
+                        values (:billetera, :transaccion, :referencia, :regla, :detalle, :fecha)
+                        on conflict (referencia, regla) do nothing""")
                 .param("billetera", alerta.getBilleteraId())
-                .param("transaccion", alerta.getTransaccionId())
+                .param("transaccion", alerta.getTransaccionId(), java.sql.Types.BIGINT)
+                .param("referencia", alerta.getReferencia())
                 .param("regla", alerta.getRegla().name())
                 .param("detalle", alerta.getDetalle())
                 .param("fecha", alerta.getFecha())

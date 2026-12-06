@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.cumplimiento.client;
 
 import com.projects.kapikua_api.cumplimiento.model.OperacionObservada;
+import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.UsuarioId;
 
 import java.time.OffsetDateTime;
@@ -22,4 +23,9 @@ public interface ContextosCumplimiento {
     Optional<DatosCliente> cliente(UsuarioId usuarioId);
 
     record DatosCliente(String nombre, String dniEnmascarado) {}
+
+    /** RN-38: lo recargado y lo retirado por la billetera en el período. */
+    RecargasYRetiros recargasYRetiros(Long billeteraId, OffsetDateTime desde, OffsetDateTime hasta);
+
+    record RecargasYRetiros(Dinero recargado, Dinero retirado) {}
 }

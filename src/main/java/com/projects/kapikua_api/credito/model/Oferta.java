@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.credito.model;
 
 import com.projects.kapikua_api.credito.error.ErrorCredito;
+import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 
@@ -22,14 +23,15 @@ public final class Oferta {
     private EstadoOferta estado;
     private CondicionesCredito condiciones;
     private String motivoDenegacion;
-    private final OffsetDateTime fecha;
-    private final LocalDate vigenteHasta;
+    /** Elección del cliente (RN-21): {@code true} con aval, {@code false} sin aval, {@code null} aún no elige. */
+    private Boolean conAval;
+    private final Vigencia vigencia;
     private final Long version;
     private final List<Aval> avales;
 
     private Oferta(Long id, Long evaluacionId, UsuarioId usuarioId, String codigoSolicitudEfa, EstadoOferta estado,
-                   CondicionesCredito condiciones, String motivoDenegacion, OffsetDateTime fecha,
-                   LocalDate vigenteHasta, Long version, List<Aval> avales) {
+                   CondicionesCredito condiciones, String motivoDenegacion, Boolean conAval, Vigencia vigencia,
+                   Long version, List<Aval> avales) {
         this.id = id;
         this.evaluacionId = Objects.requireNonNull(evaluacionId);
         this.usuarioId = Objects.requireNonNull(usuarioId);
@@ -37,22 +39,26 @@ public final class Oferta {
         this.estado = Objects.requireNonNull(estado);
         this.condiciones = condiciones;
         this.motivoDenegacion = motivoDenegacion;
-        this.fecha = Objects.requireNonNull(fecha);
-        this.vigenteHasta = Objects.requireNonNull(vigenteHasta);
+        this.conAval = conAval;
+        this.vigencia = Objects.requireNonNull(vigencia);
         this.version = version;
         this.avales = new ArrayList<>(avales);
     }
 
+    /**
+     * Oferta nueva PENDIENTE_EFA. Si la evaluación no trae opción con aval, queda elegida sin aval y puede ir
+     * de inmediato a la entidad aliada; si la trae, el cliente elige.
+     */
     public static Oferta crear(
             Long evaluacionId,
             UsuarioId usuarioId,
+            boolean ofreceAval,
             OffsetDateTime ahora,
             ZoneId zona,
             int vigenciaDias
     ) {
-        var hoy = ahora.atZoneSameInstant(zona).toLocalDate();
-        return new Oferta(null, evaluacionId, usuarioId, null, EstadoOferta.PENDIENTE_EFA, null, null, ahora,
-                hoy.plusDays(vigenciaDias), null, List.of());
+        return new Oferta(null, evaluacionId, usuarioId, null, EstadoOferta.PENDIENTE_EFA, null, null,
+                ofreceAval ? null : Boolean.FALSE, Vigencia.desde(ahora, zona, vigenciaDias), null, List.of());
     }
 
     public static Oferta reconstituir(
@@ -63,15 +69,15 @@ public final class Oferta {
             String estado,
             CondicionesCredito condiciones,
             String motivoDenegacion,
-            OffsetDateTime fecha,
-            LocalDate vigenteHasta,
+            Boolean conAval,
+            Vigencia vigencia,
             Long version,
             List<Aval> avales
     ) {
         var estadoReconstituido = EstadoOferta.desdeNombre(estado);
 
-        var oferta = new Oferta(id, evaluacionId, usuarioId, codigoSolicitudEfa, estadoReconstituido, condiciones, motivoDenegacion,
-                fecha, vigenteHasta, version, avales);
+        var oferta = new Oferta(id, evaluacionId, usuarioId, codigoSolicitudEfa, estadoReconstituido, condiciones,
+                motivoDenegacion, conAval, vigencia, version, avales);
 
         estadoReconstituido.validarReconstitucion(oferta);
 
@@ -79,7 +85,11 @@ public final class Oferta {
     }
 
     public OffsetDateTime finVigencia(ZoneId zona) {
-        return vigenteHasta.plusDays(1).atStartOfDay(zona).toOffsetDateTime();
+        return vigencia.fin(zona);
+    }
+
+    public boolean vigenteEn(OffsetDateTime ahora, ZoneId zona) {
+        return vigencia.vigenteEn(ahora, zona);
     }
 
     public boolean actualizarVencimientos(OffsetDateTime ahora, ZoneId zona, Duration plazoAval) {
@@ -90,21 +100,33 @@ public final class Oferta {
             var vencimiento = aval.venceEn(plazoAval, fin);
             if (!ahora.isBefore(vencimiento)) cambio |= aval.rechazar(vencimiento).esOk();
         }
-        return (!ahora.isBefore(fin) && estado.vencer(this, ahora, fin).esOk()) || cambio;
+        return (!vigenteEn(ahora, zona) && estado.vencer(this, ahora, fin).esOk()) || cambio;
     }
 
-    public Result<Aval, ErrorCredito> designarAval(UsuarioId avalId, boolean requiereAval, int maxAvales,
-                                                   OffsetDateTime ahora) {
-        return estado.verificarGestionAval().flatMap(ignorado -> invitarAval(avalId, requiereAval, maxAvales, ahora));
+    /** Invitar a un aval es elegir la oferta con aval (RN-21). */
+    public Result<Aval, ErrorCredito> designarAval(UsuarioId avalId, int maxAvales, OffsetDateTime ahora) {
+        return estado.verificarGestionAval().flatMap(ignorado -> invitarAval(avalId, maxAvales, ahora));
+    }
+
+    /**
+     * El cliente continúa con la oferta sin aval: al inicio o cuando sus avales no aceptaron (RN-21). No se puede
+     * mientras un aval está por responder ni después de que uno aceptó.
+     */
+    public Result<Void, ErrorCredito> elegirSinAval() {
+        return estado.verificarGestionAval().flatMap(ignorado -> {
+            if (Boolean.FALSE.equals(conAval)) return Result.ok();
+            if (avales.stream().anyMatch(Aval::enCurso)) return Result.err(new ErrorCredito.AvalEnCurso());
+            conAval = Boolean.FALSE;
+            return Result.ok();
+        });
     }
 
     private Result<Aval, ErrorCredito> invitarAval(
             UsuarioId avalId,
-            boolean requiereAval,
             int maxAvales,
             OffsetDateTime ahora
     ) {
-        if (!requiereAval) return Result.err(new ErrorCredito.AvalNoRequerido());
+        if (Boolean.FALSE.equals(conAval)) return Result.err(new ErrorCredito.AvalNoRequerido());
         if (avalId.equals(usuarioId)) return Result.err(new ErrorCredito.AvalMismoDeudor());
         if (avales
                 .stream()
@@ -120,6 +142,7 @@ public final class Oferta {
         if (avales.size() >= maxAvales) return Result.err(new ErrorCredito.AvalesAgotados(maxAvales));
         var aval = Aval.invitar(usuarioId, avalId, ahora);
         avales.add(aval);
+        conAval = Boolean.TRUE;
         return Result.ok(aval);
     }
 
@@ -159,9 +182,40 @@ public final class Oferta {
         avalAceptadoOActivo().ifPresent(a -> a.liberar(ahora));
     }
 
-    public boolean listaParaEfa(boolean requiereAval) {
+    /** Lo retenido al aval por las cuotas vencidas: deuda del deudor con el aval (RN-33). */
+    public void registrarPagoDeAval(Dinero monto) {
+        avales.stream().filter(Aval::estaActivado).findFirst().orElseThrow().registrarPagoComoAval(monto);
+    }
+
+    /** Aval al que el deudor aún le debe lo que pagó por él. */
+    public Optional<Aval> avalConDeuda() {
+        return avales.stream().filter(Aval::tieneDeudaPendiente).findFirst();
+    }
+
+    /** Registra lo que el deudor reembolsó a su aval; devuelve la deuda que queda. */
+    public Result<Dinero, ErrorCredito> registrarReembolsoAval(Dinero monto) {
+        return avalConDeuda().<Result<Dinero, ErrorCredito>>map(a -> a.registrarReembolso(monto))
+                .orElseGet(() -> Result.err(new ErrorCredito.SinDeudaConAval()));
+    }
+
+    public Dinero deudaConAval() {
+        return avalConDeuda().map(Aval::deudaPendiente).orElse(Dinero.CERO);
+    }
+
+    /** Va a la entidad aliada cuando el cliente eligió sin aval o cuando su aval aceptó. */
+    public boolean listaParaEfa() {
         return estado.esperaDecisionEfa() && codigoSolicitudEfa == null
-                && (!requiereAval || avalAceptado().isPresent());
+                && (Boolean.FALSE.equals(conAval) || (Boolean.TRUE.equals(conAval) && avalAceptado().isPresent()));
+    }
+
+    /** El cliente aún puede elegir entre la oferta con aval y sin aval, o cambiar a sin aval si sus avales no aceptaron. */
+    public boolean puedeElegir() {
+        return estado.esperaDecisionEfa() && !Boolean.FALSE.equals(conAval) && avalAceptado().isEmpty()
+                && avales.stream().noneMatch(Aval::enCurso);
+    }
+
+    public boolean eligioConAval() {
+        return Boolean.TRUE.equals(conAval);
     }
 
     public Result<CambioEstado, ErrorCredito> confirmar(String codigoSolicitud, CondicionesCredito condicionesEfa,
@@ -173,12 +227,12 @@ public final class Oferta {
         return estado.denegar(this, codigoSolicitud, motivo, ahora);
     }
 
-    public Result<Void, ErrorCredito> verificarAceptable(boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
-        return estado.verificarAceptable(this, requiereAval, ahora, zona);
+    public Result<Void, ErrorCredito> verificarAceptable(OffsetDateTime ahora, ZoneId zona) {
+        return estado.verificarAceptable(this, ahora, zona);
     }
 
-    public Result<CambioEstado, ErrorCredito> aceptar(boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
-        return estado.aceptar(this, requiereAval, ahora, zona);
+    public Result<CambioEstado, ErrorCredito> aceptar(OffsetDateTime ahora, ZoneId zona) {
+        return estado.aceptar(this, ahora, zona);
     }
 
     public Result<CambioEstado, ErrorCredito> vencer(OffsetDateTime ahora, ZoneId zona) {
@@ -233,8 +287,10 @@ public final class Oferta {
     public String getEstado() { return estado.nombre(); }
     public CondicionesCredito getCondiciones() { return condiciones; }
     public String getMotivoDenegacion() { return motivoDenegacion; }
-    public OffsetDateTime getFecha() { return fecha; }
-    public LocalDate getVigenteHasta() { return vigenteHasta; }
+    public Boolean getConAval() { return conAval; }
+    public Vigencia getVigencia() { return vigencia; }
+    public OffsetDateTime getFecha() { return vigencia.emitidaEn(); }
+    public LocalDate getVigenteHasta() { return vigencia.hasta(); }
     public Long getVersion() { return version; }
     public List<Aval> getAvales() { return Collections.unmodifiableList(avales); }
 }

@@ -55,7 +55,7 @@ class PublicadorCreditoTest {
         p.aplicarAnticipado(p.montoAnticipadoTotal(), ModalidadPago.TOTAL, Dinero.CERO, 901L, AHORA);
 
         publicador.pagosRegistrados(p);
-        publicador.prestamoPagado(p);
+        publicador.prestamoPagado(p, false);
 
         assertThat(publicados).containsExactly(
                 new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", c1.total()),

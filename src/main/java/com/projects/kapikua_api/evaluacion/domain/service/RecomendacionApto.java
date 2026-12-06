@@ -7,7 +7,7 @@ public final class RecomendacionApto implements EstrategiaRecomendacion {
     @Override
     public boolean aplica(ContextoEvaluacion contexto) {
         return contexto.ofertaViable().isPresent() && !contexto.requiereAjustePorRiesgo()
-                && !contexto.oferta().condiciones().monto().menorQue(contexto.solicitud().monto());
+                && !contexto.oferta().mejorMonto().menorQue(contexto.solicitud().monto());
     }
 
     @Override

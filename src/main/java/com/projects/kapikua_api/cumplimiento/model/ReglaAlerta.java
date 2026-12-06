@@ -3,7 +3,9 @@ package com.projects.kapikua_api.cumplimiento.model;
 public enum ReglaAlerta {
     FRACCIONAMIENTO("Fraccionamiento"),
     CERCA_DEL_TOPE("Cerca del tope"),
-    TRANSFERENCIAS_SEGUIDAS("Transferencias seguidas");
+    TRANSFERENCIAS_SEGUIDAS("Transferencias seguidas"),
+    RECARGA_RETIRO_RAPIDO("Recarga y retiro rápidos"),
+    CONCILIACION("Diferencia de conciliación");
 
     private final String nombre;
 

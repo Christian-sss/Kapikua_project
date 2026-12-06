@@ -15,16 +15,25 @@ public interface ConsultarEvaluacionUseCase {
     Result<NivelCliente, ErrorEvaluacion> nivel(UsuarioId usuarioId);
 
     record NivelCliente(int nivel, int nivelMaximo, BigDecimal porcentajeCapacidad, int cuotasMinimas, int maxCuotas,
-                        BigDecimal tea, int creditosPagadosEnNivel, int creditosParaSubir, boolean requiereAval,
+                        BigDecimal tea, int creditosPagadosEnNivel, int creditosParaSubir, boolean ofreceAval,
                         boolean bloqueado, UsoMinimo usoMinimo, Siguiente siguiente, List<Escalon> escalones) {
         public NivelCliente {
             escalones = escalones == null ? List.of() : List.copyOf(escalones);
         }
     }
 
-    /** Condiciones de cada nivel y lo que hay que hacer para llegar a él. */
-    record Escalon(int nivel, BigDecimal porcentajeCapacidad, int maxCuotas, BigDecimal tea, boolean requiereAval,
-                   int creditosParaLlegar) {}
+    /**
+     * Condiciones de cada nivel y lo que hay que hacer para llegar a él. El aval es opcional y mejora la oferta
+     * ({@code ofreceAval}); sin aval se aplica {@code porcentajeSinAval}. El nivel 0 tiene topes fijos
+     * ({@code topeSinAval} y {@code topeConAval}); en los demás niveles son {@code null}.
+     */
+    record Escalon(int nivel, BigDecimal porcentajeCapacidad, BigDecimal porcentajeSinAval, int maxCuotas,
+                   BigDecimal tea, boolean ofreceAval, Dinero topeSinAval, Dinero topeConAval,
+                   int creditosParaLlegar) {
+        public boolean esArranque() {
+            return topeSinAval != null;
+        }
+    }
 
     record UsoMinimo(long dias, int diasRequeridos, int semanasConCobros, int semanasRequeridas,
                      int cobros, int cobrosRequeridos, Dinero promedioSemanal) {
@@ -33,5 +42,5 @@ public interface ConsultarEvaluacionUseCase {
         }
     }
 
-    record Siguiente(int nivel, BigDecimal porcentajeCapacidad, int maxCuotas, BigDecimal tea, boolean requiereAval) {}
+    record Siguiente(int nivel, BigDecimal porcentajeCapacidad, int maxCuotas, BigDecimal tea, boolean ofreceAval) {}
 }

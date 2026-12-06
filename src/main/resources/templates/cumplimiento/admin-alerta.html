@@ -16,7 +16,7 @@
                 <section class="card" aria-labelledby="t-det">
                     <div class="card-head">
                         <div><h2 id="t-det" th:text="${a.regla().nombre()}">Regla</h2>
-                            <p class="card-sub" th:text="'Operación N.° ' + ${d.transaccionId()} + ' · generada el ' + ${#temporals.format(a.fecha(), 'dd/MM/yyyy HH:mm')}"></p></div>
+                            <p class="card-sub" th:text="(${d.transaccionId() != null} ? 'Operación N.° ' + ${d.transaccionId()} : 'Referencia ' + ${d.referencia()}) + ' · generada el ' + ${#temporals.format(a.fecha(), 'dd/MM/yyyy HH:mm')}"></p></div>
                         <span class="badge" th:classappend="${a.estado().name() == 'PENDIENTE'} ? 'warning' : (${a.estado().name() == 'ESCALADA'} ? 'danger' : 'success')"
                               th:text="${a.estado().name()}">PENDIENTE</span>
                     </div>

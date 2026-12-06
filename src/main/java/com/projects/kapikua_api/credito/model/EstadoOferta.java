@@ -58,11 +58,11 @@ abstract sealed class EstadoOferta permits OfertaPendienteEfa, OfertaConfirmada,
         return Result.err(errorEstado());
     }
 
-    Result<Void, ErrorCredito> verificarAceptable(Oferta oferta, boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
+    Result<Void, ErrorCredito> verificarAceptable(Oferta oferta, OffsetDateTime ahora, ZoneId zona) {
         return Result.err(errorAlAceptar(oferta, ahora, zona));
     }
 
-    Result<CambioEstado, ErrorCredito> aceptar(Oferta oferta, boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
+    Result<CambioEstado, ErrorCredito> aceptar(Oferta oferta, OffsetDateTime ahora, ZoneId zona) {
         return Result.err(errorAlAceptar(oferta, ahora, zona));
     }
 

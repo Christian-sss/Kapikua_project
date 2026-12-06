@@ -1,12 +1,12 @@
 package com.projects.kapikua_api.billetera;
 
-import com.projects.kapikua_api.billetera.dto.Comprobante;
-import com.projects.kapikua_api.billetera.service.ConsultaBilleteraService;
-import com.projects.kapikua_api.billetera.service.EnvioService;
-import com.projects.kapikua_api.billetera.dto.VistaPrevia;
-import com.projects.kapikua_api.billetera.service.BilleteraService;
-import com.projects.kapikua_api.billetera.service.OperacionesCreditoService;
-import com.projects.kapikua_api.billetera.error.ErrorBilletera;
+import com.projects.kapikua_api.billetera.application.port.in.Comprobante;
+import com.projects.kapikua_api.billetera.application.port.in.VistaPrevia;
+import com.projects.kapikua_api.billetera.application.service.ConsultaBilleteraService;
+import com.projects.kapikua_api.billetera.application.service.EnvioService;
+import com.projects.kapikua_api.billetera.application.service.BilleteraService;
+import com.projects.kapikua_api.billetera.application.service.OperacionesCreditoService;
+import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.identidad.dto.RegistroForm;
 import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.identidad.error.RegistroError;

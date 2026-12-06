@@ -1,7 +1,7 @@
 package com.projects.kapikua_api.administracion;
 
 import com.projects.kapikua_api.DatosDePrueba;
-import com.projects.kapikua_api.billetera.service.EnvioService;
+import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.AvalService;
 import com.projects.kapikua_api.credito.service.OriginacionService;

@@ -14,6 +14,8 @@
             </div>
         </div>
 
+        <div class="notice danger" style="margin-bottom: var(--space-5)" th:if="${error}"><svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg><div th:text="${error}">Error</div></div>
+
         <div class="stack" style="margin-bottom: var(--space-5)" th:if="${aviso != null}">
             <div class="notice info" th:if="${aviso == 'aval-aceptado'}"><svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg>
                 <div>Aceptaste ser aval. Te avisaremos si la persona que respaldas se atrasa.</div></div>
@@ -21,6 +23,8 @@
                 <div>Rechazaste la invitación. No afecta tu historial.</div></div>
             <div class="notice info" th:if="${aviso == 'pagado-total'}"><svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg>
                 <div><b>¡Terminaste de pagar tu préstamo!</b>Ya puedes solicitar otro.</div></div>
+            <div class="notice info" th:if="${aviso == 'reembolso'}"><svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg>
+                <div>Transferimos el reembolso a tu aval.</div></div>
         </div>
 
         <div class="grid layout-aside">
@@ -39,6 +43,27 @@
                     <div class="figures" style="grid-template-columns: 1fr">
                         <div class="figure hl"><small>Monto del préstamo</small><b th:text="${p.monto()}">S/ 0.00</b></div>
                     </div>
+                </section>
+
+                <!-- Deuda con el aval (RN-33) -->
+                <section class="card" th:if="${panel.deudaConAval()}" th:with="d=${panel.deudaConAval()}" aria-labelledby="t-deuda-aval">
+                    <div class="card-head"><h2 id="t-deuda-aval">Lo que debes a tu aval</h2><span class="badge warning no-dot" th:text="${d.pendiente()}">S/ 0.00</span></div>
+                    <p class="small muted">Tu aval <b th:text="${d.aval()}">aval</b> pagó cuotas de tu crédito. Le reembolsamos con lo que
+                        retenemos de tus ventas después de cubrir tu cuota de la semana, sin intereses ni cargos. Hasta terminar de
+                        reembolsarle no podrás pedir otro crédito.</p>
+                    <dl class="kv">
+                        <div><dt>Pagó tu aval</dt><dd th:text="${d.pagado()}"></dd></div>
+                        <div><dt>Le reembolsaste</dt><dd th:text="${d.reembolsado()}"></dd></div>
+                    </dl>
+                    <form class="stack-sm" style="margin-top: var(--space-4)" th:action="@{/credito/reembolsar-aval}" method="post">
+                        <div class="field">
+                            <label for="monto-reembolso">Monto a reembolsar ahora</label>
+                            <input class="input" id="monto-reembolso" name="monto" type="number" step="0.01" min="0.01"
+                                   th:max="${d.pendiente().valor()}" th:placeholder="${d.pendiente().valor()}">
+                            <span class="hint">Déjalo vacío para reembolsar todo lo que debes.</span>
+                        </div>
+                        <button class="btn btn-primary btn-block" type="submit"><svg th:replace="~{fragmentos :: icono('i-send')}"></svg>Reembolsar a mi aval</button>
+                    </form>
                 </section>
 
                 <!-- Solicitud en curso -->
@@ -67,7 +92,8 @@
                             <span class="avatar" th:text="${#strings.substring(g.deudor(), 0, 1)}">A</span>
                             <div>
                                 <b><span th:text="${g.deudor()}">Deudor</span>&nbsp;&nbsp;<span th:text="${g.monto()}">S/ 0.00</span></b>
-                                <small th:if="${g.cuotasVencidas() == 0}">Al día.</small>
+                                <small th:if="${g.cuotasVencidas() == 0 and !g.pagoCuotas()}">Al día.</small>
+                                <small th:if="${g.pagoCuotas()}" th:text="'Pagaste ' + ${g.pagado()} + ' por esta persona; te reembolsó ' + ${g.reembolsado()} + '.'"></small>
                                 <small class="text-danger" th:if="${g.cuotasVencidas() > 0}"
                                        th:text="${g.cuotasVencidas()} + ' cuota(s) vencida(s) por ' + ${g.vencido()}
                                         + (${g.estadoAval() == 'ACTIVADO'} ? '. Se está reteniendo de tus ventas hasta cubrirlas.' : '. Si llega a 15 días, se retendrá de tus ventas.')"></small>

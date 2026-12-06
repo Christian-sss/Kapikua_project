@@ -8,5 +8,5 @@ import java.time.Duration;
 /** Parámetros de la política de crédito vigentes en una fecha (los lee ReglasCreditoService). */
 public record ReglasCredito(int vigenciaOfertaDias, Duration plazoRespuestaAval, int maxAvales, Dinero cuotaMinima,
                             Dinero topePorOperacion, BigDecimal tasaMoratoriaMaxima, int diasAvisoAval,
-                            int diasActivacionAval) {
+                            int diasActivacionAval, int retencionMaxAval) {
 }

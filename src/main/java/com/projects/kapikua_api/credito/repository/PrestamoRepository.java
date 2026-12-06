@@ -99,6 +99,29 @@ public class PrestamoRepository {
                 .list();
     }
 
+    public Optional<Prestamo> deOferta(Long ofertaId) {
+        return jdbc.sql("select id from credito.prestamo where oferta_id = :oferta")
+                .param("oferta", ofertaId)
+                .query(Long.class)
+                .optional()
+                .flatMap(this::porId);
+    }
+
+    /** Préstamos que el aval respalda o cuyo deudor aún le debe lo que pagó como aval (RN-33). */
+    public List<Long> idsRespaldadosOConReembolsoPendiente(UsuarioId avalId) {
+        return jdbc.sql("""
+                        select distinct p.id from credito.prestamo p
+                        join credito.aval a on a.oferta_id = p.oferta_id
+                        where a.usuario_aval_id = :aval
+                          and ((a.estado in ('ACEPTADO', 'ACTIVADO') and p.estado in ('VIGENTE', 'EN_MORA'))
+                               or a.monto_pagado > a.monto_reembolsado)
+                        order by p.id
+                        """)
+                .param("aval", avalId.valor())
+                .query(Long.class)
+                .list();
+    }
+
     public boolean ventaYaRetenida(Long transaccionVentaId) {
         return jdbc.sql("select exists (select 1 from credito.retencion where transaccion_id = :tx)")
                 .param("tx", transaccionVentaId)

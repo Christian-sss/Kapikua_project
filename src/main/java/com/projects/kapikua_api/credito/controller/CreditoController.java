@@ -3,6 +3,7 @@ package com.projects.kapikua_api.credito.controller;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.ConsultaCreditoService;
 import com.projects.kapikua_api.credito.service.AvalService;
+import com.projects.kapikua_api.credito.service.CobranzaService;
 import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.dto.DetalleOferta;
@@ -33,9 +34,11 @@ class CreditoController {
     private final OriginacionService originacion;
     private final AvalService avales;
     private final AceptacionService aceptar;
+    private final CobranzaService cobranza;
 
     CreditoController(ConsultaCreditoService consultar, OriginacionService originacion, AvalService avales,
-                      AceptacionService aceptar) {
+                      AceptacionService aceptar, CobranzaService cobranza) {
+        this.cobranza = cobranza;
         this.consultar = consultar;
         this.originacion = originacion;
         this.avales = avales;
@@ -141,6 +144,25 @@ class CreditoController {
                         @RequestParam String celular, Model model) {
         return switch (avales.designar(u.usuarioId(), id, celular)) {
             case Result.Ok<Void, ErrorCredito> ok -> "redirect:/credito/ofertas/" + id + "?aviso=aval";
+            case Result.Err<Void, ErrorCredito> err -> conError(oferta(u, id, null, model), err.error(), model);
+        };
+    }
+
+    /** RN-33: el deudor reembolsa por adelantado a su aval; sin monto, toda la deuda. */
+    @PostMapping("/reembolsar-aval")
+    String reembolsarAval(@AuthenticationPrincipal UsuarioAutenticado u,
+                          @RequestParam(required = false) BigDecimal monto, Model model) {
+        if (monto != null && monto.signum() <= 0) monto = null;
+        return switch (cobranza.reembolsarAvalPorAdelantado(u.usuarioId(), monto == null ? null : Dinero.de(monto))) {
+            case Result.Ok<Dinero, ErrorCredito> ok -> "redirect:/credito?aviso=reembolso";
+            case Result.Err<Dinero, ErrorCredito> err -> conError(panel(u, null, model), err.error(), model);
+        };
+    }
+
+    @PostMapping("/ofertas/{id}/sin-aval")
+    String continuarSinAval(@AuthenticationPrincipal UsuarioAutenticado u, @PathVariable Long id, Model model) {
+        return switch (avales.continuarSinAval(u.usuarioId(), id)) {
+            case Result.Ok<Void, ErrorCredito> ok -> "redirect:/credito/ofertas/" + id;
             case Result.Err<Void, ErrorCredito> err -> conError(oferta(u, id, null, model), err.error(), model);
         };
     }

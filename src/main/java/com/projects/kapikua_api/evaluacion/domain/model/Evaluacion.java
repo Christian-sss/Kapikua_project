@@ -8,8 +8,10 @@ import com.projects.kapikua_api.shared.domain.EventoDominio;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public record Evaluacion(
+        
         Long id,
         UsuarioId usuarioId,
         SolicitudCredito solicitud,
@@ -17,7 +19,8 @@ public record Evaluacion(
         Dinero deudaTotalSistema,
         DetalleScore detalleScore,
         DecisionRecomendacion decision,
-        OffsetDateTime fecha) {
+        OffsetDateTime fecha) 
+{
 
     public Evaluacion {
         Objects.requireNonNull(usuarioId);
@@ -30,30 +33,52 @@ public record Evaluacion(
         }
     }
 
-    public record DetalleScore(Integer puntaje, List<FactorEvaluado> factores) {
+    
+    
+    public record DetalleScore(
+            Integer puntaje,
+            List<FactorEvaluado> factores
+            ) {
         public DetalleScore {
             factores = List.copyOf(factores);
         }
     }
 
-    public static Evaluacion apto(ContextoEvaluacion contexto, CondicionesSugeridas condiciones) {
+    
+    
+    public static Evaluacion apto(
+            ContextoEvaluacion contexto,
+            CondicionesSugeridas condiciones
+    ) {
         return conOferta(contexto, "APTO", condiciones, "");
     }
 
-    public static Evaluacion aptoConAjuste(ContextoEvaluacion contexto, CondicionesSugeridas condiciones, String motivo) {
+    public static Evaluacion aptoConAjuste(
+            ContextoEvaluacion contexto,
+            CondicionesSugeridas condiciones,
+            String motivo
+    ) {
         return conOferta(contexto, "APTO_CON_AJUSTE", condiciones, Objects.requireNonNull(motivo));
     }
 
-    public static Evaluacion noApto(ContextoEvaluacion contexto, String motivo) {
-        return desde(contexto, new DecisionRecomendacion("NO_APTO", CondicionesSugeridas.ninguna(), false, motivo));
+    public static Evaluacion noApto(
+            ContextoEvaluacion contexto,
+            String motivo
+    ) {
+        return desde(contexto, new DecisionRecomendacion("NO_APTO", CondicionesSugeridas.ninguna(), Optional.empty(),
+                motivo));
     }
 
-    private static Evaluacion conOferta(ContextoEvaluacion contexto, String recomendacion,
-                                       CondicionesSugeridas condiciones, String motivo) {
+    private static Evaluacion conOferta(
+            ContextoEvaluacion contexto, 
+            String recomendacion,
+            CondicionesSugeridas condiciones,
+            String motivo
+    ) {
         if (!condiciones.hayOferta()) {
             throw new IllegalArgumentException("Una recomendación apta lleva condiciones");
         }
-        return desde(contexto, new DecisionRecomendacion(recomendacion, condiciones, contexto.requiereAval(), motivo));
+        return desde(contexto, new DecisionRecomendacion(recomendacion, condiciones, contexto.montoConAval(), motivo));
     }
 
     private static Evaluacion desde(ContextoEvaluacion contexto, DecisionRecomendacion decision) {
@@ -81,8 +106,9 @@ public record Evaluacion(
         return decision.condiciones();
     }
 
-    public boolean requiereAval() {
-        return decision.requiereAval();
+    /** Monto de la oferta mejorada con aval (niveles 0 a 2); vacío si solo hay oferta sin aval. */
+    public Optional<Dinero> montoConAval() {
+        return decision.montoConAval();
     }
 
     public String motivo() {
@@ -95,6 +121,6 @@ public record Evaluacion(
 
     public List<EventoDominio> eventos() {
         if (id == null) throw new IllegalStateException("La evaluación aún no se ha guardado");
-        return List.of(new EvaluacionEmitida(id, usuarioId, recomendacion(), requiereAval()));
+        return List.of(new EvaluacionEmitida(id, usuarioId, recomendacion(), montoConAval().isPresent()));
     }
 }

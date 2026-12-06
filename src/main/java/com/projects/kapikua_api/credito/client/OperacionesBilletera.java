@@ -21,5 +21,8 @@ public interface OperacionesBilletera {
     Result<Cargo, ErrorCredito> cobrar(UsuarioId usuarioId, Dinero monto, Dinero usarApartado, boolean exigirTodo,
                                        boolean anticipado, String referencia, String descripcion);
 
+    Result<Cargo, ErrorCredito> reembolsarAval(UsuarioId deudor, UsuarioId aval, Dinero monto, String referencia,
+                                               String descripcion);
+
     record Cargo(Long transaccionId, Dinero cobrado, Dinero deApartado, boolean nuevo) {}
 }

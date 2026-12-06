@@ -63,9 +63,13 @@ public final class Cuota {
         return estado.porCobrar();
     }
 
-    public boolean esPendiente() { return estado.esPendiente(); }
+    public boolean esPendiente() {
+        return estado.esPendiente();
+    }
 
-    public boolean estaVencida() { return estado.estaVencida(); }
+    public boolean estaVencida() {
+        return estado.estaVencida();
+    }
 
     public boolean vencidaAl(LocalDate hoy) {
         return porCobrar() && hoy.isAfter(fechaVencimiento);
@@ -81,7 +85,8 @@ public final class Cuota {
         return montoApartado.faltaPara(pendiente());
     }
 
-    record PagoImputado(Imputacion imputacion, Dinero sobrante) {}
+    record PagoImputado(Imputacion imputacion, Dinero sobrante) {
+    }
 
     Result<PagoImputado, ErrorCredito> imputar(Dinero monto, Dinero deApartado, LocalDate hoy) {
         return estado.imputar(this, monto, deApartado, hoy);
@@ -174,14 +179,43 @@ public final class Cuota {
         return a.menorQue(b) ? a : b;
     }
 
-    public Long getId() { return id; }
-    public int getNumero() { return numero; }
-    public LocalDate getFechaVencimiento() { return fechaVencimiento; }
-    public Dinero getCapital() { return capital; }
-    public Dinero getInteres() { return interes; }
-    public Dinero getInteresMoratorio() { return interesMoratorio; }
-    public Dinero getMontoPagado() { return montoPagado; }
-    public Dinero getMontoApartado() { return montoApartado; }
-    public LocalDate getFechaPago() { return fechaPago; }
-    public String getEstado() { return estado.nombre(); }
+    public Long getId() {
+        return id;
+    }
+
+    public int getNumero() {
+        return numero;
+    }
+
+    public LocalDate getFechaVencimiento() {
+        return fechaVencimiento;
+    }
+
+    public Dinero getCapital() {
+        return capital;
+    }
+
+    public Dinero getInteres() {
+        return interes;
+    }
+
+    public Dinero getInteresMoratorio() {
+        return interesMoratorio;
+    }
+
+    public Dinero getMontoPagado() {
+        return montoPagado;
+    }
+
+    public Dinero getMontoApartado() {
+        return montoApartado;
+    }
+
+    public LocalDate getFechaPago() {
+        return fechaPago;
+    }
+
+    public String getEstado() {
+        return estado.nombre();
+    }
 }

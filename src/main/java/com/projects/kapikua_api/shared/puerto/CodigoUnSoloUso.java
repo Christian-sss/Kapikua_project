@@ -5,7 +5,7 @@ import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 
 public interface CodigoUnSoloUso {
-    enum Proposito { TRANSFERENCIA, ACEPTAR_OFERTA, ACEPTAR_AVAL, CAMBIO_DATOS }
+    enum Proposito { TRANSFERENCIA, ACEPTAR_OFERTA, ACEPTAR_AVAL, CAMBIO_DATOS, CUENTA_DESTINO, RETIRO }
 
     String generar(UsuarioId usuarioId, Proposito proposito, String detalleOperacion);
 

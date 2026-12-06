@@ -10,6 +10,7 @@ import com.projects.kapikua_api.credito.dto.ResumenCobro;
 import com.projects.kapikua_api.credito.model.Aval;
 import com.projects.kapikua_api.credito.model.Oferta;
 import com.projects.kapikua_api.credito.model.Origen;
+import com.projects.kapikua_api.credito.model.Prestamo;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -22,6 +23,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.List;
 
 @Service
@@ -50,6 +52,10 @@ public class CobranzaService {
         this.clock = clock;
     }
 
+    /**
+     * Retención sobre un cobro recibido, en este orden: la cuota de la semana del propio préstamo (RN-22); después,
+     * el reembolso al aval si el deudor le debe (RN-33); y si no, la retención como aval de otro deudor (RN-25).
+     */
     public void aplicarRetencion(
             UsuarioId usuarioId,
             Long transaccionVentaId,
@@ -76,17 +82,14 @@ public class CobranzaService {
             }
         }
 
+        if (reembolsarAlAval(usuarioId, transaccionVentaId, cobro, ahora)) return;
+
         for (var prestamoId : prestamos.idsConAvalActivadoDe(usuarioId)) {
-            
-            
             var p = prestamos.porId(prestamoId).orElseThrow();
-            
-            
             var vencido = p.totalVencido();
-            
-            
-            var aval = ofertas.porId(p.getOfertaId()).flatMap(Oferta::avalAceptadoOActivo).filter(Aval::estaActivado);
-            
+            var oferta = ofertas.porId(p.getOfertaId()).orElseThrow();
+            var aval = oferta.avalAceptadoOActivo().filter(Aval::estaActivado);
+
             if (vencido.esCero() || aval.isEmpty()) continue;
 
             var porcentaje = Dinero.de(cobro.valor().multiply(BigDecimal.valueOf(aval.get().getPorcentajeRetencionAutorizado()))
@@ -100,9 +103,11 @@ public class CobranzaService {
                     "AVAL-" + transaccionVentaId + "-" + prestamoId, "Retención como aval del crédito " + p.getCodigoCreditoEfa());
             if (!(cargo instanceof Result.Ok<Cargo, ErrorCredito> ok) || !ok.valor().nuevo() || ok.valor().cobrado().esCero()) continue;
 
-            
+            oferta.registrarPagoDeAval(ok.valor().cobrado());
+            ofertas.guardar(oferta);
+
             var primeraVencida = p.cuotasVencidas().getFirst().getId();
-            
+
             var resultado = p.registrarRetencionDeAval(
                   primeraVencida, transaccionVentaId, ok.valor().cobrado(), ahora)
                     .flatMap(retencion -> p.aplicarPago(
@@ -121,6 +126,71 @@ public class CobranzaService {
             }
             return;
         }
+    }
+
+    /**
+     * RN-33: después de cubrir la cuota de la semana, se transfiere al aval lo retenido del cobro hasta saldar la
+     * deuda; si el préstamo ya está pagado, todo lo retenido va al aval.
+     */
+    private boolean reembolsarAlAval(UsuarioId deudor, Long transaccionVentaId, Dinero cobro,
+                                     OffsetDateTime ahora) {
+        var ofertaId = ofertas.conDeudaConAvalDe(deudor);
+        if (ofertaId.isEmpty()) return false;
+        var oferta = ofertas.porId(ofertaId.get()).orElseThrow();
+        var p = prestamos.deOferta(ofertaId.get()).orElseThrow();
+        var deuda = oferta.deudaConAval();
+        var porcentaje = p.porcentajeDe(cobro);
+        var monto = porcentaje.menorQue(deuda) ? porcentaje : deuda;
+        if (monto.esCero()) return false;
+        var aval = oferta.avalConDeuda().orElseThrow();
+        var cargo = billetera.reembolsarAval(deudor, aval.getUsuarioAvalId(), monto, "REEMB-" + transaccionVentaId,
+                "Reembolso al aval del crédito " + p.getCodigoCreditoEfa());
+        if (!(cargo instanceof Result.Ok<Cargo, ErrorCredito> ok) || !ok.valor().nuevo()) return false;
+        registrarReembolso(oferta, p, ok.valor().cobrado(), transaccionVentaId, ahora);
+        return true;
+    }
+
+    /**
+     * El deudor reembolsa por adelantado a su aval (RN-33): {@code monto} o, si es nulo, toda la deuda. Tiene que
+     * alcanzarle el saldo disponible.
+     */
+    public Result<Dinero, ErrorCredito> reembolsarAvalPorAdelantado(UsuarioId deudor, Dinero monto) {
+        return ejecutor.ejecutarResultado(() -> {
+            var ofertaId = ofertas.conDeudaConAvalDe(deudor);
+            if (ofertaId.isEmpty()) return Result.<Dinero, ErrorCredito>err(new ErrorCredito.SinDeudaConAval());
+            var oferta = ofertas.porId(ofertaId.get()).orElseThrow();
+            var p = prestamos.deOferta(ofertaId.get()).orElseThrow();
+            var aval = oferta.avalConDeuda().orElseThrow();
+            var aPagar = monto == null ? aval.deudaPendiente() : monto;
+            if (aPagar.esCero() || aPagar.mayorQue(aval.deudaPendiente())) {
+                return Result.<Dinero, ErrorCredito>err(new ErrorCredito.ReembolsoInvalido(aval.deudaPendiente().toString()));
+            }
+            var referencia = "REEMB-ADEL-" + aval.getId() + "-" + aval.getMontoReembolsado().valor().toPlainString();
+            return billetera.reembolsarAval(deudor, aval.getUsuarioAvalId(), aPagar, referencia,
+                            "Reembolso por adelantado al aval del crédito " + p.getCodigoCreditoEfa())
+                    .map(cargo -> {
+                        if (cargo.nuevo()) registrarReembolso(oferta, p, cargo.cobrado(), null, soporte.ahora());
+                        return oferta.deudaConAval();
+                    });
+        });
+    }
+
+    /**
+     * Anota el reembolso en el aval y, si salió de la retención de una venta, la retención REEMBOLSO_AVAL de esa
+     * venta. El pago por adelantado no es retención: solo queda la transferencia y lo reembolsado.
+     */
+    private void registrarReembolso(Oferta oferta, Prestamo p, Dinero monto, Long transaccionVentaId,
+                                    OffsetDateTime ahora) {
+        var restante = oferta.registrarReembolsoAval(monto);
+        if (restante instanceof Result.Err<Dinero, ErrorCredito> err) {
+            throw new IllegalStateException(err.error().mensaje());
+        }
+        ofertas.guardar(oferta);
+        if (transaccionVentaId != null) {
+            p.registrarReembolsoAval(transaccionVentaId, monto, ahora);
+            prestamos.guardar(p);
+        }
+        if (oferta.deudaConAval().esCero() && p.estaPagado()) publicador.avalReembolsado(p);
     }
 
     private record Conteo(
@@ -157,20 +227,21 @@ public class CobranzaService {
 
         for (var id : prestamos.idsConCobroPendiente(hoy)) {
             try {
-                var resultado = ejecutor.ejecutarResultado(() -> procesar(id, hoy, reglas));
-                if (resultado instanceof Result.Err<Conteo, ErrorCredito> err) {
-                    errores++;
-                    log.error("No se pudo procesar el cobro del préstamo {}: {}", id, err.error().mensaje());
-                    continue;
+                switch (ejecutor.ejecutarResultado(() -> procesar(id, hoy, reglas))) {
+                    case Result.Err<Conteo, ErrorCredito>(var error) -> {
+                        errores++;
+                        log.error("No se pudo procesar el cobro del préstamo {}: {}", id, error.mensaje());
+                    }
+                    case Result.Ok<Conteo, ErrorCredito>(var c) -> {
+                        revisados++;
+                        cuotas += c.cuotasCobradas();
+                        cobrado = cobrado.sumar(c.cobrado());
+                        if (c.enMora()) enMora++;
+                        if (c.avisoAval()) avisos++;
+                        if (c.avalActivado()) activados++;
+                        if (c.pagado()) pagados++;
+                    }
                 }
-                var c = ((Result.Ok<Conteo, ErrorCredito>) resultado).valor();
-                revisados++;
-                cuotas += c.cuotasCobradas();
-                cobrado = cobrado.sumar(c.cobrado());
-                if (c.enMora()) enMora++;
-                if (c.avisoAval()) avisos++;
-                if (c.avalActivado()) activados++;
-                if (c.pagado()) pagados++;
             } catch (RuntimeException e) {
                 errores++;
                 log.error("No se pudo procesar el cobro del préstamo {}", id, e);
@@ -201,10 +272,13 @@ public class CobranzaService {
                         "Cuota " + cuota.getNumero() + " del crédito " + p.getCodigoCreditoEfa());
                 if (!(cargo instanceof Result.Ok<Cargo, ErrorCredito> ok) || !ok.valor().nuevo()
                         || ok.valor().cobrado().esCero()) continue;
-                var aplicado = p.aplicarPago(List.of(cuota), ok.valor().cobrado(), true,
-                        ok.valor().transaccionId(), Origen.DEUDOR, true, hoy, ahora);
-                if (aplicado instanceof Result.Err<Dinero, ErrorCredito> err) return Result.err(err.error());
-                sobrante = sobrante.sumar(((Result.Ok<Dinero, ErrorCredito>) aplicado).valor());
+                switch (p.aplicarPago(List.of(cuota), ok.valor().cobrado(), true,
+                        ok.valor().transaccionId(), Origen.DEUDOR, true, hoy, ahora)) {
+                    case Result.Err<Dinero, ErrorCredito>(var error) -> {
+                        return Result.err(error);
+                    }
+                    case Result.Ok<Dinero, ErrorCredito>(var sobranteCuota) -> sobrante = sobrante.sumar(sobranteCuota);
+                }
                 if (cuota.getMontoPagado().equals(cuota.total())) cobradas++;
                 total = total.sumar(ok.valor().cobrado());
             }
@@ -217,15 +291,13 @@ public class CobranzaService {
             escalamiento = oferta.escalarAval(dias, reglas.diasAvisoAval(), reglas.diasActivacionAval(), ahora);
             if (escalamiento != Oferta.Escalamiento.NINGUNO) ofertas.guardar(oferta);
         }
-        var cierrePrestamo = cierre.cerrar(p, sobrante);
-
-        if (cierrePrestamo instanceof Result.Err<Boolean, ErrorCredito> err)
-            return Result.err(err.error());
-        if (dias > 0) publicador.atrasoDetectado(p, dias);
-
-        var pagado = ((Result.Ok<Boolean, ErrorCredito>) cierrePrestamo).valor();
-
-        return Result.ok(new Conteo(cobradas, total, dias > 0, escalamiento == Oferta.Escalamiento.AVISADO,
-                escalamiento == Oferta.Escalamiento.ACTIVADO, pagado));
+        return switch (cierre.cerrar(p, sobrante)) {
+            case Result.Err<Boolean, ErrorCredito>(var error) -> Result.err(error);
+            case Result.Ok<Boolean, ErrorCredito>(var pagado) -> {
+                if (dias > 0) publicador.atrasoDetectado(p, dias);
+                yield Result.ok(new Conteo(cobradas, total, dias > 0, escalamiento == Oferta.Escalamiento.AVISADO,
+                        escalamiento == Oferta.Escalamiento.ACTIVADO, pagado));
+            }
+        };
     }
 }

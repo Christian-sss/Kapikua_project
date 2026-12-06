@@ -8,4 +8,6 @@ public interface ActualizarHistorialUseCase {
     void registrarAtraso(UsuarioId usuarioId, int dias);
 
     void registrarCreditoPagado(UsuarioId usuarioId, boolean pagadoPorAval);
+
+    void registrarReembolsoAval(UsuarioId usuarioId);
 }

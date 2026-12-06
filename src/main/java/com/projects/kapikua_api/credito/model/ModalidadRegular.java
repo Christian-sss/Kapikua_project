@@ -52,13 +52,17 @@ final class ModalidadRegular extends ModalidadPago {
             var aEsta = minimo(resto, cuota.pendiente());
             if (aEsta.esCero()) continue;
             var deApartado = usaApartado ? minimo(cuota.getMontoApartado(), aEsta) : Dinero.CERO;
-            var resultado = cuota.imputar(aEsta, deApartado, hoy);
-            if (resultado instanceof Result.Err<Cuota.PagoImputado, ErrorCredito> err) return Result.err(err.error());
-            var aplicado = ((Result.Ok<Cuota.PagoImputado, ErrorCredito>) resultado).valor();
-            sobrante = sobrante.sumar(aplicado.sobrante());
-            prestamo.registrarPagoCuota(new Pago(cuota.getId(), transaccionId, TipoPago.CUOTA, origen, automatico,
-                    this, aEsta, aplicado.imputacion(), ahora));
-            resto = resto.restar(aEsta);
+            switch (cuota.imputar(aEsta, deApartado, hoy)) {
+                case Result.Err<Cuota.PagoImputado, ErrorCredito>(var error) -> {
+                    return Result.err(error);
+                }
+                case Result.Ok<Cuota.PagoImputado, ErrorCredito>(var aplicado) -> {
+                    sobrante = sobrante.sumar(aplicado.sobrante());
+                    prestamo.registrarPagoCuota(new Pago(cuota.getId(), transaccionId, TipoPago.CUOTA, origen,
+                            automatico, this, aEsta, aplicado.imputacion(), ahora));
+                    resto = resto.restar(aEsta);
+                }
+            }
         }
         return Result.ok(sobrante);
     }

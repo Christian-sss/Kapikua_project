@@ -11,6 +11,8 @@ import com.projects.kapikua_api.cumplimiento.model.OperacionObservada;
 import com.projects.kapikua_api.cumplimiento.repository.AlertaRepository;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
+import com.projects.kapikua_api.cumplimiento.model.ReglaAlerta;
+import com.projects.kapikua_api.shared.evento.DiferenciaConciliacion;
 import com.projects.kapikua_api.shared.evento.TransaccionRegistrada;
 import com.projects.kapikua_api.shared.puerto.EjecutorTransaccional;
 import org.springframework.dao.OptimisticLockingFailureException;
@@ -18,7 +20,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +53,7 @@ public class AlertaService {
     /** Evalúa las reglas sobre una operación recién registrada. Devuelve cuántas alertas nuevas generó. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public int evaluar(TransaccionRegistrada operacion) {
+        if ("RETIRO".equals(operacion.tipo())) return evaluarRetiro(operacion);
         if (!TIPOS_OBSERVADOS.contains(operacion.tipo())) return 0;
         var billeteraId = operacion.billeteraOrigenId();
         if (billeteraId == null) return 0;
@@ -71,6 +77,36 @@ public class AlertaService {
         return nuevas;
     }
 
+    /**
+     * RN-38: si lo retirado en la ventana (por defecto 24 horas) llega al porcentaje configurado de lo recargado en la
+     * misma ventana, la billetera se usa como paso del dinero: alerta RECARGA_RETIRO_RAPIDO.
+     */
+    private int evaluarRetiro(TransaccionRegistrada operacion) {
+        var billeteraId = operacion.billeteraOrigenId();
+        if (billeteraId == null) return 0;
+        var dia = operacion.fecha().atZoneSameInstant(clock.getZone()).toLocalDate();
+        var horas = parametros.horasAlertaRetiro(dia);
+        var porcentaje = parametros.porcentajeAlertaRetiro(dia);
+        var desde = operacion.fecha().minus(Duration.ofHours(horas));
+        var totales = contextos.recargasYRetiros(billeteraId, desde, operacion.fecha().plusSeconds(1));
+        if (!totales.recargado().mayorQue(com.projects.kapikua_api.shared.Dinero.CERO)) return 0;
+        var umbral = totales.recargado().multiplicar(porcentaje.divide(BigDecimal.valueOf(100), 4, RoundingMode.HALF_UP));
+        if (totales.retirado().menorQue(umbral)) return 0;
+        var detalle = "En %d horas recargó %s y retiró %s (%s %% o más de lo recargado). Retiro N° %d."
+                .formatted(horas, totales.recargado(), totales.retirado(), porcentaje.stripTrailingZeros().toPlainString(),
+                        operacion.transaccionId());
+        return alertas.registrar(Alerta.nueva(billeteraId, operacion.transaccionId(), ReglaAlerta.RECARGA_RETIRO_RAPIDO,
+                detalle, operacion.fecha())) ? 1 : 0;
+    }
+
+    /** CU-19: cada diferencia de la conciliación queda como alerta; la misma referencia no se registra dos veces. */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public boolean registrarDiferencia(DiferenciaConciliacion diferencia) {
+        if (diferencia.billeteraId() == null) return false;
+        return alertas.registrar(Alerta.diferenciaConciliacion(diferencia.billeteraId(), diferencia.referencia(),
+                diferencia.detalle(), diferencia.fecha()));
+    }
+
     public List<ResumenAlerta> pendientes() {
         return alertas.pendientes().stream().map(this::resumen).toList();
     }
@@ -87,7 +123,7 @@ public class AlertaService {
                 a.getFecha().minus(ReglasOperacionesInusuales.VENTANA_FRACCIONAMIENTO), a.getFecha().plusSeconds(1));
         var revisor = a.getRevisadoPor() == null ? null
                 : contextos.cliente(a.getRevisadoPor()).map(ContextosCumplimiento.DatosCliente::nombre).orElse("—");
-        return Result.ok(new DetalleAlerta(resumen(a), a.getTransaccionId(), operaciones, a.getComentario(), revisor,
+        return Result.ok(new DetalleAlerta(resumen(a), a.getTransaccionId(), a.getReferencia(), operaciones, a.getComentario(), revisor,
                 a.getFechaRevision(), contextos.billeteraBloqueada(a.getBilleteraId())));
     }
 

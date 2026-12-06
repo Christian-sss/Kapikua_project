@@ -11,6 +11,7 @@ import com.projects.kapikua_api.evaluacion.domain.model.ConfiguracionFactoresSco
 import com.projects.kapikua_api.evaluacion.domain.model.LimitesCredito;
 import com.projects.kapikua_api.evaluacion.domain.model.ParametrosCredito;
 import com.projects.kapikua_api.evaluacion.domain.model.ReglasNivel;
+import com.projects.kapikua_api.evaluacion.domain.model.ReglasNivel.TopesArranque;
 import com.projects.kapikua_api.evaluacion.domain.model.ReglasRetencion;
 import com.projects.kapikua_api.evaluacion.domain.model.ReglasScore;
 import com.projects.kapikua_api.evaluacion.domain.model.ReglasScore.ReglasRecomendacion;
@@ -41,7 +42,7 @@ class ParametrosPoliticaAdapter implements ParametrosPolitica {
         var v = new Lector(parametros.vigentes(fecha));
         try {
             var niveles = new HashMap<Integer, CondicionesNivel>();
-            for (int n = 1; v.tiene("NIVEL_" + n + "_PORC_CAPACIDAD"); n++) {
+            for (int n = v.tiene("NIVEL_0_PORC_CAPACIDAD") ? 0 : 1; v.tiene("NIVEL_" + n + "_PORC_CAPACIDAD"); n++) {
                 var prefijo = "NIVEL_" + n + "_";
                 niveles.put(n, new CondicionesNivel(n, v.dec(prefijo + "PORC_CAPACIDAD"),
                         v.entero(prefijo + "MAX_CUOTAS"), v.dec(prefijo + "TEA"),
@@ -59,10 +60,17 @@ class ParametrosPoliticaAdapter implements ParametrosPolitica {
             var score = new ReglasScore(recomendacion, factores(v));
             var retencion = new ReglasRetencion(v.entero("RETENCION_MIN"), v.entero("RETENCION_MAX"),
                     v.entero("RETENCION_DEFECTO"));
+            var arranque = niveles.containsKey(0);
+            var topes = arranque ? new TopesArranque(Dinero.de(v.dec("NIVEL_0_TOPE_SIN_AVAL")),
+                    Dinero.de(v.dec("NIVEL_0_TOPE_CON_AVAL"))) : null;
+            var porcSinAval = v.tiene("PORC_SIN_AVAL") ? v.dec("PORC_SIN_AVAL") : BigDecimal.valueOf(100);
             var reglasNivel = new ReglasNivel(niveles, v.entero("NIVEL_MAX_CON_AVAL"),
                     v.entero("DIAS_ATRASO_MAX_PARA_SUBIR"), v.entero("DIAS_ATRASO_BAJA_NIVEL"),
-                    v.entero("DIAS_ATRASO_BLOQUEO"));
-            return Result.ok(new ParametrosCredito(uso, limites, score, retencion, reglasNivel));
+                    v.entero("DIAS_ATRASO_BLOQUEO"), porcSinAval, topes);
+            var usoArranque = arranque ? new UsoMinimo(v.entero("NIVEL_0_USO_MIN_DIAS"),
+                    v.entero("NIVEL_0_USO_MIN_SEMANAS_COBRO"), v.entero("NIVEL_0_USO_MIN_COBROS"),
+                    uso.periodoCobrosSemanas()) : null;
+            return Result.ok(new ParametrosCredito(uso, limites, score, retencion, reglasNivel, usoArranque));
         } catch (IllegalStateException faltante) {
             log.error("Configuración incompleta: falta el parámetro vigente {} al {}", faltante.getMessage(), fecha);
             return Result.err(new ErrorEvaluacion.ParametrosNoDisponibles());

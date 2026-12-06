@@ -36,7 +36,7 @@ public class RetencionEntity {
     private Long transaccionId;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 7)
+    @Column(nullable = false, length = 14)
     private Origen origen;
 
     @Column(nullable = false, precision = 12, scale = 2)

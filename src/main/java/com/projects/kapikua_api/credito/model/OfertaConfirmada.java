@@ -20,15 +20,15 @@ final class OfertaConfirmada extends EstadoOferta {
     }
 
     @Override
-    Result<Void, ErrorCredito> verificarAceptable(Oferta oferta, boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
-        if (!ahora.isBefore(oferta.finVigencia(zona))) return Result.err(new ErrorCredito.OfertaNoVigente());
-        if (requiereAval && oferta.avalAceptado().isEmpty()) return Result.err(new ErrorCredito.AvalRequerido());
+    Result<Void, ErrorCredito> verificarAceptable(Oferta oferta, OffsetDateTime ahora, ZoneId zona) {
+        if (!oferta.vigenteEn(ahora, zona)) return Result.err(new ErrorCredito.OfertaNoVigente());
+        if (oferta.eligioConAval() && oferta.avalAceptado().isEmpty()) return Result.err(new ErrorCredito.AvalRequerido());
         return Result.ok();
     }
 
     @Override
-    Result<CambioEstado, ErrorCredito> aceptar(Oferta oferta, boolean requiereAval, OffsetDateTime ahora, ZoneId zona) {
-        return verificarAceptable(oferta, requiereAval, ahora, zona)
+    Result<CambioEstado, ErrorCredito> aceptar(Oferta oferta, OffsetDateTime ahora, ZoneId zona) {
+        return verificarAceptable(oferta, ahora, zona)
                 .map(ignorado -> oferta.cambiarEstado(ACEPTADA, "Aceptada por el titular", ahora));
     }
 

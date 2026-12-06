@@ -175,9 +175,9 @@ class CobranzaDominioTest {
 
     @Test
     void elAvalSeAvisaAlDiaNueveSeActivaAlQuinceYSeLiberaAlPagar() {
-        var o = Oferta.crear(10L, ANA, AHORA, LIMA, 7);
+        var o = Oferta.crear(10L, ANA, true, AHORA, LIMA, 7);
         var luis = new UsuarioId(2L);
-        o.designarAval(luis, true, 3, AHORA);
+        o.designarAval(luis, 3, AHORA);
         o.responderAval(luis, true, 10, "x", AHORA);
 
         assertThat(o.escalarAval(8, 9, 15, AHORA)).isEqualTo(Oferta.Escalamiento.NINGUNO);

@@ -45,10 +45,13 @@
                             <div class="balance-split">
                                 <div><small>Disponible</small><b th:text="${b.saldoDisponible()}">S/ 0.00</b></div>
                                 <div class="apartado"><small>Apartado para tu cuota</small><b th:text="${b.saldoApartado()}">S/ 0.00</b></div>
+                                <div th:unless="${b.saldoTransito().esCero()}"><small>En tránsito por retiro</small><b th:text="${b.saldoTransito()}">S/ 0.00</b></div>
                             </div>
                             <div class="split-bar" aria-hidden="true"><span></span><span></span></div>
                         </div>
-                        <nav class="quick-actions" aria-label="Operaciones" style="grid-template-columns: repeat(3, 1fr);">
+                        <nav class="quick-actions" aria-label="Operaciones" style="grid-template-columns: repeat(5, 1fr);">
+                            <a class="quick-action" th:href="@{/billetera/recargar}"><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-wallet')}"></svg></span>Recargar</a>
+                            <a class="quick-action" th:href="@{/billetera/retirar}"><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-coins')}"></svg></span>Retirar</a>
                             <a class="quick-action" th:href="@{/billetera/transferir}"><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-send')}"></svg></span>Transferir</a>
                             <a class="quick-action" th:href="@{/credito}"><span class="ico-box amarillo"><svg th:replace="~{fragmentos :: icono('i-coins')}"></svg></span>Crédito</a>
                             <a class="quick-action" th:href="@{/nivel}"><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-trend')}"></svg></span>Mi nivel</a>

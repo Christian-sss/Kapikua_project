@@ -39,6 +39,16 @@ public class ParametroService {
         return Dinero.de(valor("UIT", fecha).multiply(valor("TOPE_OPERACION_UIT", fecha)));
     }
 
+    /** RN-38: porcentaje de lo recargado que, retirado dentro de la ventana, genera alerta. */
+    public BigDecimal porcentajeAlertaRetiro(LocalDate fecha) {
+        return valor("ALERTA_RETIRO_PORC", fecha);
+    }
+
+    /** RN-38: ventana, en horas, entre la recarga y el retiro. */
+    public int horasAlertaRetiro(LocalDate fecha) {
+        return valor("ALERTA_RETIRO_HORAS", fecha).intValue();
+    }
+
     private BigDecimal valor(String codigo, LocalDate fecha) {
         return switch (valorVigente(codigo, fecha)) {
             case Result.Ok<BigDecimal, ParametroError> ok -> ok.valor();

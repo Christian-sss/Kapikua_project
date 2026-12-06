@@ -31,9 +31,9 @@ class ArquitecturaTest {
     private static final Set<String> CONTEXTOS = Set.of("identidad", "billetera", "evaluacion", "credito", "cumplimiento", "administracion");
 
     /**
-     * Identidad, Cumplimiento, Billetera y Créditos siguen una arquitectura por capas (controller, service, repository,
+     * Identidad, Cumplimiento y Créditos siguen una arquitectura n-tier (controller, service, repository,
      * entity/model, client, dto, error...) en lugar de la hexagonal: las reglas sobre domain/application/infrastructure
-     * no les aplican. Evaluación, el subdominio núcleo, sigue en hexagonal.
+     * no les aplican. Evaluación, el subdominio núcleo, y Billetera siguen la arquitectura hexagonal.
      */
     private static final String IDENTIDAD = "..kapikua_api.identidad.";
     private static final String CUMPLIMIENTO = "..kapikua_api.cumplimiento.";
@@ -158,20 +158,35 @@ class ArquitecturaTest {
     static final ArchRule entidadesJpaEnPersistencia = classes()
             .that().areAnnotatedWith(Entity.class)
             .should().resideInAnyPackage("..infrastructure.adapter.out.persistence..", IDENTIDAD + "entity..",
-                    CUMPLIMIENTO + "model..", BILLETERA + "entity..", CREDITO + "entity..");
+                    CUMPLIMIENTO + "model..", CREDITO + "entity..");
 
     @ArchTest
     static final ArchRule repositoriosEnPersistencia = classes()
             .that().areAnnotatedWith(Repository.class)
             .should().resideInAnyPackage("..infrastructure.adapter.out.persistence..", "..kapikua_api.administracion..",
-                    CUMPLIMIENTO + "repository..", BILLETERA + "repository..", CREDITO + "repository..");
+                    CUMPLIMIENTO + "repository..", CREDITO + "repository..");
 
     @ArchTest
     static final ArchRule controladoresEnWeb = classes()
             .that().areMetaAnnotatedWith(Controller.class)
             .should().resideInAnyPackage("..infrastructure.adapter.in.web..", "..shared.infrastructure..",
                     "..kapikua_api.administracion..", IDENTIDAD + "controller..", CUMPLIMIENTO + "controller..",
-                    BILLETERA + "controller..", CREDITO + "controller..");
+                    CREDITO + "controller..");
+
+    @ArchTest
+    static final ArchRule billeteraSoloPorSusPuertosDeEntrada = noClasses()
+            .that().resideOutsideOfPackage(BILLETERA + ".")
+            .should().dependOnClassesThat().resideInAnyPackage(
+                    BILLETERA + "application.service..", BILLETERA + "application.port.out..",
+                    BILLETERA + "domain.model..", BILLETERA + "domain.service..", BILLETERA + "infrastructure..")
+            .because("los demás contextos usan Billetera solo por sus puertos de entrada (y su ErrorBilletera)");
+
+    @ArchTest
+    static final ArchRule billeteraAislada = noClasses()
+            .that().resideInAPackage(BILLETERA + ".")
+            .and().resideOutsideOfPackage(BILLETERA + "infrastructure.adapter.out.contexto..")
+            .should().dependOnClassesThat().resideInAnyPackage(IDENTIDAD + ".", CUMPLIMIENTO + ".")
+            .because("Billetera ve Identidad y Cumplimiento solo desde sus adaptadores de salida");
 
     private static Optional<String> contexto(JavaClass clase) {
         var nombre = clase.getName();

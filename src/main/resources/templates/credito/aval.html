@@ -33,11 +33,14 @@
                     <li><span class="ico-box amarillo"><svg th:replace="~{fragmentos :: icono('i-bell')}"></svg></span><span><b>A los 9 días de atraso</b> te avisaremos.</span></li>
                     <li><span class="ico-box danger"><svg th:replace="~{fragmentos :: icono('i-coins')}"></svg></span><span><b>Desde los 15 días</b> se retendrá <span th:text="'el ' + ${i.porcentajeRetencion()} + ' %'"></span> de tus ventas hasta cubrir lo vencido.</span></li>
                     <li><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg></span><span><b>Quedas liberado</b> cuando el préstamo se pague.</span></li>
+                    <li><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-shield')}"></svg></span><span><b>No te reportamos a la Central de Riesgos</b> por las cuotas de la persona que respaldas: tu responsabilidad se limita a esa retención. Si no alcanza, la entidad aliada asume la diferencia y solo reporta al deudor.</span></li>
+                    <li><span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-coins')}"></svg></span><span><b>Lo que pagues te lo reembolsa el deudor,</b> sin intereses ni cargos, con lo que retenemos de sus ventas.</span></li>
+                    <li><span class="ico-box amarillo"><svg th:replace="~{fragmentos :: icono('i-info')}"></svg></span><span><b>No podrás revocar tu garantía ni tu autorización de retención</b> mientras el préstamo esté vigente. La revocación vale para préstamos futuros.</span></li>
                 </ul>
 
                 <label class="check">
                     <input type="checkbox" name="autorizaGarantia" value="true">
-                    <span><b>Otorgo mi garantía personal</b><small>Autorizo el uso de mis datos para evaluarme como aval y la retención de mis ventas si la persona que respaldo no paga.</small></span>
+                    <span><b>Otorgo mi garantía personal</b><small>Autorizo el uso de mis datos para evaluarme como aval y la retención de hasta el <span th:text="${i.porcentajeRetencion()} + ' %'">15 %</span> de mis ventas si la persona que respaldo no paga. Sé que no podré revocar esta autorización mientras el préstamo esté vigente y que no seré reportado a la Central de Riesgos por estas cuotas.</small></span>
                 </label>
 
                 <div class="stack" data-otp-box th:attr="data-codigo=${i.codigoMostrado()}">

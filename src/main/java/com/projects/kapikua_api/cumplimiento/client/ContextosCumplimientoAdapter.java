@@ -1,8 +1,8 @@
 package com.projects.kapikua_api.cumplimiento.client;
 
-import com.projects.kapikua_api.billetera.service.BilleteraService;
-import com.projects.kapikua_api.billetera.service.ConsultaBilleteraService;
-import com.projects.kapikua_api.billetera.error.ErrorBilletera;
+import com.projects.kapikua_api.billetera.application.port.in.EstadoBilleteraUseCase;
+import com.projects.kapikua_api.billetera.application.port.in.SupervisionBilleteraUseCase;
+import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.cumplimiento.model.OperacionObservada;
 import com.projects.kapikua_api.identidad.service.IdentidadService;
 import com.projects.kapikua_api.shared.Result;
@@ -15,11 +15,11 @@ import java.util.Optional;
 
 @Component
 class ContextosCumplimientoAdapter implements ContextosCumplimiento {
-    private final ConsultaBilleteraService billetera;
-    private final BilleteraService estadoBilletera;
+    private final SupervisionBilleteraUseCase billetera;
+    private final EstadoBilleteraUseCase estadoBilletera;
     private final IdentidadService identidad;
 
-    ContextosCumplimientoAdapter(ConsultaBilleteraService billetera, BilleteraService estadoBilletera,
+    ContextosCumplimientoAdapter(SupervisionBilleteraUseCase billetera, EstadoBilleteraUseCase estadoBilletera,
                                  IdentidadService identidad) {
         this.billetera = billetera;
         this.estadoBilletera = estadoBilletera;
@@ -54,6 +54,12 @@ class ContextosCumplimientoAdapter implements ContextosCumplimiento {
     @Override
     public boolean operacionDelUsuario(UsuarioId usuarioId, Long transaccionId) {
         return billetera.comprobante(usuarioId, transaccionId).isPresent();
+    }
+
+    @Override
+    public RecargasYRetiros recargasYRetiros(Long billeteraId, OffsetDateTime desde, OffsetDateTime hasta) {
+        var t = billetera.recargasYRetiros(billeteraId, desde, hasta);
+        return new RecargasYRetiros(t.recargado(), t.retirado());
     }
 
     @Override

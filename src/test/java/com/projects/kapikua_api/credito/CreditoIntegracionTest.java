@@ -106,10 +106,10 @@ class CreditoIntegracionTest {
 
         var r = solicitar(ana.id(), "3000", 8);
         assertThat(r.recomendacion()).isEqualTo("APTO_CON_AJUSTE");
-        assertThat(r.requiereAval()).isTrue();
+        assertThat(r.ofreceAval()).isTrue();
         var o = oferta(ana.id(), r.ofertaId());
         assertThat(o.estado()).isEqualTo("PENDIENTE_EFA");
-        assertThat(o.puedeDesignarAval()).isTrue();
+        assertThat(o.puedeElegir()).isTrue();
         assertThat(o.puedeAceptar()).isFalse();
 
         avalAcepta(ana, r.ofertaId(), luis);
@@ -156,7 +156,7 @@ class CreditoIntegracionTest {
     void sinUsoMinimoSeExplicaQueFalta() {
         var nueva = datos.cliente('0');
         assertThat(err(originacion.solicitar(nueva.id(), Dinero.de("1000"), 8, Destino.OTRO, true)).mensaje())
-                .contains("30 días");
+                .contains("14 días");
     }
 
     @Test
@@ -264,7 +264,7 @@ class CreditoIntegracionTest {
         var pedro = clienteElegible('0');
         jdbc.update("insert into evaluacion.historial_crediticio (usuario_id, nivel) values (?, 3)", pedro.id().valor());
         var r = solicitar(pedro.id(), "1000", 16);
-        assertThat(r.requiereAval()).isFalse();
+        assertThat(r.ofreceAval()).isFalse();
         var o = oferta(pedro.id(), r.ofertaId());
         assertThat(o.estado()).isEqualTo("CONFIRMADA");
         assertThat(o.puedeAceptar()).isTrue();

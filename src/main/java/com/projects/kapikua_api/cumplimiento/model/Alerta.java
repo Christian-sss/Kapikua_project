@@ -11,6 +11,7 @@ public final class Alerta {
     private final Long id;
     private final Long billeteraId;
     private final Long transaccionId;
+    private final String referencia;
     private final ReglaAlerta regla;
     private final String detalle;
     private final OffsetDateTime fecha;
@@ -19,11 +20,13 @@ public final class Alerta {
     private UsuarioId revisadoPor;
     private OffsetDateTime fechaRevision;
 
-    private Alerta(Long id, Long billeteraId, Long transaccionId, ReglaAlerta regla, String detalle, OffsetDateTime fecha,
-                   EstadoAlerta estado, String comentario, UsuarioId revisadoPor, OffsetDateTime fechaRevision) {
+    private Alerta(Long id, Long billeteraId, Long transaccionId, String referencia, ReglaAlerta regla, String detalle,
+                   OffsetDateTime fecha, EstadoAlerta estado, String comentario, UsuarioId revisadoPor,
+                   OffsetDateTime fechaRevision) {
         this.id = id;
         this.billeteraId = Objects.requireNonNull(billeteraId);
-        this.transaccionId = Objects.requireNonNull(transaccionId);
+        this.transaccionId = transaccionId;
+        this.referencia = Objects.requireNonNull(referencia);
         this.regla = Objects.requireNonNull(regla);
         this.detalle = Objects.requireNonNull(detalle);
         this.fecha = Objects.requireNonNull(fecha);
@@ -33,14 +36,28 @@ public final class Alerta {
         this.fechaRevision = fechaRevision;
     }
 
+    /** Alerta sobre una operación registrada: se identifica por la transacción. */
     public static Alerta nueva(Long billeteraId, Long transaccionId, ReglaAlerta regla, String detalle, OffsetDateTime fecha) {
-        return new Alerta(null, billeteraId, transaccionId, regla, detalle, fecha, EstadoAlerta.PENDIENTE, null, null, null);
+        Objects.requireNonNull(transaccionId);
+        return new Alerta(null, billeteraId, transaccionId, "TX-" + transaccionId, regla, detalle, fecha,
+                EstadoAlerta.PENDIENTE, null, null, null);
     }
 
-    public static Alerta reconstituir(Long id, Long billeteraId, Long transaccionId, ReglaAlerta regla, String detalle,
-                                      OffsetDateTime fecha, EstadoAlerta estado, String comentario, UsuarioId revisadoPor,
-                                      OffsetDateTime fechaRevision) {
-        return new Alerta(id, billeteraId, transaccionId, regla, detalle, fecha, estado, comentario, revisadoPor, fechaRevision);
+    /** CU-19: diferencia de conciliación. Puede no haber transacción, así que se identifica por la referencia. */
+    public static Alerta diferenciaConciliacion(Long billeteraId, String referencia, String detalle, OffsetDateTime fecha) {
+        return new Alerta(null, billeteraId, null, referencia, ReglaAlerta.CONCILIACION, recortar(detalle), fecha,
+                EstadoAlerta.PENDIENTE, null, null, null);
+    }
+
+    public static Alerta reconstituir(Long id, Long billeteraId, Long transaccionId, String referencia, ReglaAlerta regla,
+                                      String detalle, OffsetDateTime fecha, EstadoAlerta estado, String comentario,
+                                      UsuarioId revisadoPor, OffsetDateTime fechaRevision) {
+        return new Alerta(id, billeteraId, transaccionId, referencia, regla, detalle, fecha, estado, comentario,
+                revisadoPor, fechaRevision);
+    }
+
+    private static String recortar(String texto) {
+        return texto.length() <= 500 ? texto : texto.substring(0, 497) + "...";
     }
 
     public Result<Void, ErrorCumplimiento> revisar(EstadoAlerta decision, String comentario, UsuarioId administrador,
@@ -61,6 +78,7 @@ public final class Alerta {
     public Long getId() { return id; }
     public Long getBilleteraId() { return billeteraId; }
     public Long getTransaccionId() { return transaccionId; }
+    public String getReferencia() { return referencia; }
     public ReglaAlerta getRegla() { return regla; }
     public String getDetalle() { return detalle; }
     public OffsetDateTime getFecha() { return fecha; }

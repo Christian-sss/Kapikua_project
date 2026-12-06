@@ -5,9 +5,11 @@ import com.projects.kapikua_api.credito.entity.OfertaEntity;
 import com.projects.kapikua_api.credito.model.Aval;
 import com.projects.kapikua_api.credito.model.CicloGarantia;
 import com.projects.kapikua_api.credito.model.CondicionesCredito;
+import com.projects.kapikua_api.credito.model.CuentaReembolso;
 import com.projects.kapikua_api.credito.model.Invitacion;
 import com.projects.kapikua_api.credito.model.Oferta;
 import com.projects.kapikua_api.credito.model.Respuesta;
+import com.projects.kapikua_api.credito.model.Vigencia;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.UsuarioId;
 
@@ -22,8 +24,9 @@ public final class OfertaMapper {
         var condiciones = e.getMonto() == null ? null : new CondicionesCredito(Dinero.de(e.getMonto()),
                 e.getNumeroCuotas(), e.getTea(), e.getTcea(), Dinero.de(e.getMontoCuota()));
         return Oferta.reconstituir(e.getId(), e.getEvaluacionId(), new UsuarioId(e.getUsuarioId()),
-                e.getCodigoSolicitudEfa(), e.getEstado(), condiciones, e.getMotivoDenegacion(), e.getFecha(),
-                e.getVigenteHasta(), e.getVersion(), e.getAvales().stream().map(OfertaMapper::aModelo).toList());
+                e.getCodigoSolicitudEfa(), e.getEstado(), condiciones, e.getMotivoDenegacion(), e.getConAval(),
+                new Vigencia(e.getFecha(), e.getVigenteHasta()),
+                e.getVersion(), e.getAvales().stream().map(OfertaMapper::aModelo).toList());
     }
 
     private static Aval aModelo(AvalEntity a) {
@@ -33,7 +36,8 @@ public final class OfertaMapper {
                 new Respuesta(a.getFechaRespuesta(), a.getDispositivoAceptacion(),
                         a.getPorcentajeRetencionAutorizado() == null ? null
                                 : a.getPorcentajeRetencionAutorizado().intValue()),
-                new CicloGarantia(a.getFechaAviso(), a.getFechaActivacion(), a.getFechaLiberacion()));
+                new CicloGarantia(a.getFechaAviso(), a.getFechaActivacion(), a.getFechaLiberacion()),
+                new CuentaReembolso(Dinero.de(a.getMontoPagado()), Dinero.de(a.getMontoReembolsado())));
     }
 
     public static OfertaEntity aEntidadNueva(Oferta o) {
@@ -59,6 +63,7 @@ public final class OfertaMapper {
             e.setMontoCuota(c.cuota().valor());
         }
         e.setMotivoDenegacion(o.getMotivoDenegacion());
+        e.setConAval(o.getConAval());
         for (var a : o.getAvales()) {
             var existente = a.getId() == null ? null
                     : e.getAvales().stream().filter(x -> x.getId().equals(a.getId())).findFirst().orElse(null);
@@ -77,6 +82,8 @@ public final class OfertaMapper {
             fila.setFechaAviso(a.getFechaAviso());
             fila.setFechaActivacion(a.getFechaActivacion());
             fila.setFechaLiberacion(a.getFechaLiberacion());
+            fila.setMontoPagado(a.getMontoPagado().valor());
+            fila.setMontoReembolsado(a.getMontoReembolsado().valor());
         }
     }
 }

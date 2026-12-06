@@ -30,9 +30,12 @@ public class SecurityConfig {
                 .sessionManagement(AbstractHttpConfigurer::disable)
                 .securityContext(c -> c.securityContextRepository(repositorioContexto))
                 .requestCache(RequestCacheConfigurer::disable)
-                .csrf(c -> c.csrfTokenRepository(new CookieCsrfTokenRepository()))
+                // Las notificaciones de los proveedores no traen cookie ni token CSRF: se autentican con su firma (ADR-04).
+                .csrf(c -> c.csrfTokenRepository(new CookieCsrfTokenRepository())
+                        .ignoringRequestMatchers("/notificaciones/**"))
                 .authorizeHttpRequests(c -> c
                         .requestMatchers("/", "/registro", "/login", "/css/**", "/js/**", "/error").permitAll()
+                        .requestMatchers("/notificaciones/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMINISTRADOR")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtCookieFilter(jwt, cookie, usuarios, repositorioContexto),

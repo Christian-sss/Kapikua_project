@@ -35,7 +35,7 @@ public sealed interface ErrorCredito extends ErrorDominio {
 
     record AvalNoRequerido() implements ErrorCredito {
         public String codigo()  { return "CR-07"; }
-        public String mensaje() { return "Tu nivel ya no necesita aval."; }
+        public String mensaje() { return "Tu oferta no usa aval: continúa con la oferta sin aval."; }
     }
 
     record AvalRequerido() implements ErrorCredito {
@@ -51,6 +51,16 @@ public sealed interface ErrorCredito extends ErrorDominio {
     record AvalYaInvitado() implements ErrorCredito {
         public String codigo()  { return "CR-10"; }
         public String mensaje() { return "Ya invitaste a esa persona para esta solicitud."; }
+    }
+
+    record ReembolsoInvalido(String deuda) implements ErrorCredito {
+        public String codigo()  { return "CR-47"; }
+        public String mensaje() { return "El reembolso a tu aval debe ser mayor que cero y no superar lo que le debes (" + deuda + ")."; }
+    }
+
+    record SinDeudaConAval() implements ErrorCredito {
+        public String codigo()  { return "CR-48"; }
+        public String mensaje() { return "No tienes deuda con tu aval."; }
     }
 
     record AvalEnCurso() implements ErrorCredito {

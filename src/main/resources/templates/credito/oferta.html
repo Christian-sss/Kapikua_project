@@ -40,12 +40,39 @@
                 </div>
                 <p class="small" th:unless="${#strings.isEmpty(o.motivo())}" th:text="${o.motivo()}"></p>
                 <dl class="kv">
-                    <div><dt th:text="${o.condicionesConfirmadas()} ? 'Monto confirmado' : 'Monto sugerido'">Monto</dt><dd th:text="${o.monto()}"></dd></div>
+                    <div><dt th:text="${o.condicionesConfirmadas()} ? 'Monto confirmado' : (${o.eligioConAval()} ? 'Monto con aval' : 'Monto sin aval')">Monto</dt><dd th:text="${o.monto()}"></dd></div>
                     <div><dt>Cuotas</dt><dd th:text="${o.cuotas()} + ' semanales'"></dd></div>
                     <div><dt>TEA</dt><dd th:text="${o.tea().stripTrailingZeros().toPlainString()} + ' %'"></dd></div>
                     <div><dt>Cuota semanal</dt><dd th:text="${o.cuota()}"></dd></div>
                     <div><dt>Vigente hasta</dt><dd th:text="${#temporals.format(o.vigenteHasta(), 'dd/MM/yyyy')}"></dd></div>
                 </dl>
+            </section>
+
+            <!-- Elección: oferta sin aval o mejorada con aval (RN-21) -->
+            <section class="card" th:if="${o.puedeElegir()}" aria-labelledby="t-elegir">
+                <div class="card-head"><h2 id="t-elegir">Elige tu oferta</h2></div>
+                <p class="small muted">Puedes continuar sin aval o mejorar tu oferta con un aval: otro usuario de Kapikua que
+                    responde solo por las cuotas vencidas. Lo que pague tu aval lo reembolsas tú.</p>
+                <div class="grid grid-2" style="margin-top: var(--space-4)">
+                    <div class="stack">
+                        <h3>Sin aval</h3>
+                        <dl class="kv">
+                            <div><dt>Monto</dt><dd th:text="${o.montoSinAval()}"></dd></div>
+                            <div><dt>Cuota semanal</dt><dd th:text="${o.cuotaSinAval()}"></dd></div>
+                        </dl>
+                        <form th:action="@{/credito/ofertas/{id}/sin-aval(id=${o.id()})}" method="post">
+                            <button class="btn btn-outline btn-block" type="submit">Continuar sin aval</button>
+                        </form>
+                    </div>
+                    <div class="stack">
+                        <h3>Con aval</h3>
+                        <dl class="kv">
+                            <div><dt>Monto</dt><dd th:text="${o.montoConAval()}"></dd></div>
+                            <div><dt>Cuota semanal</dt><dd th:text="${o.cuotaConAval()}"></dd></div>
+                        </dl>
+                        <a class="btn btn-primary btn-block" href="#t-invitar">Invitar a un aval</a>
+                    </div>
+                </div>
             </section>
 
             <!-- Estado de la oferta y siguiente paso -->
@@ -54,9 +81,10 @@
                 <ol class="timeline">
                     <li class="is-done"><span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-check')}"></svg></span>
                         <div><b>Evaluación de KAPIKUA</b><small th:text="'Recomendación ' + ${o.recomendacion()}"></small></div></li>
-                    <li th:if="${o.requiereAval()}" th:class="${o.puedeDesignarAval()} ? 'is-current' : 'is-done'">
+                    <li th:if="${o.ofreceAval()}" th:class="${o.puedeElegir()} ? 'is-current' : 'is-done'">
                         <span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-handshake')}"></svg></span>
-                        <div><b>Designa a tu aval</b><small>En tu nivel necesitas un aval: otro usuario de Kapikua que responde solo por las cuotas vencidas.</small></div></li>
+                        <div><b>Elige con o sin aval</b><small th:text="${o.conAval() == null} ? 'El aval es opcional y mejora tu oferta.'
+                            : (${o.eligioConAval()} ? 'Elegiste la oferta con aval.' : 'Elegiste la oferta sin aval.')"></small></div></li>
                     <li th:class="${o.puedeAceptar()} ? 'is-done' : (${o.puedeEnviarAEntidad()} ? 'is-current' : '')">
                         <span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-shield')}"></svg></span>
                         <div><b>Decisión de Financiera Ayni Sur</b><small>Confirma o deniega tu crédito.</small></div></li>
@@ -80,8 +108,8 @@
             </section>
 
             <!-- Avales -->
-            <div class="grid grid-2" th:if="${o.puedeDesignarAval() or !#lists.isEmpty(o.avales())}">
-                <form class="card stack" th:if="${o.puedeDesignarAval()}" th:action="@{/credito/ofertas/{id}/aval(id=${o.id()})}" method="post" aria-labelledby="t-invitar">
+            <div class="grid grid-2" th:if="${o.puedeElegir() or !#lists.isEmpty(o.avales())}">
+                <form class="card stack" th:if="${o.puedeElegir()}" th:action="@{/credito/ofertas/{id}/aval(id=${o.id()})}" method="post" aria-labelledby="t-invitar">
                     <h2 class="card-title" id="t-invitar">Invitar a un aval</h2>
                     <div class="field">
                         <label for="celular">Celular de tu aval</label>

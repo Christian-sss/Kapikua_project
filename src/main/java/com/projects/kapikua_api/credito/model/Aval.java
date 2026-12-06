@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.credito.model;
 
 import com.projects.kapikua_api.credito.error.ErrorCredito;
+import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 
@@ -14,13 +15,16 @@ public final class Aval {
     private Invitacion invitacion;
     private Respuesta respuesta;
     private CicloGarantia cicloGarantia;
+    private CuentaReembolso cuentaReembolso;
 
-    private Aval(Long id, EstadoAval estado, Invitacion invitacion, Respuesta respuesta, CicloGarantia cicloGarantia) {
+    private Aval(Long id, EstadoAval estado, Invitacion invitacion, Respuesta respuesta, CicloGarantia cicloGarantia,
+                 CuentaReembolso cuentaReembolso) {
         this.id = id;
         this.estado = Objects.requireNonNull(estado);
         this.invitacion = Objects.requireNonNull(invitacion);
         this.respuesta = Objects.requireNonNull(respuesta);
         this.cicloGarantia = Objects.requireNonNull(cicloGarantia);
+        this.cuentaReembolso = Objects.requireNonNull(cuentaReembolso);
     }
 
     public static Aval invitar(UsuarioId deudor, UsuarioId aval, OffsetDateTime ahora) {
@@ -29,12 +33,40 @@ public final class Aval {
                 EstadoAval.PENDIENTE,
                 new Invitacion(deudor, aval, ahora),
                 Respuesta.NINGUNA,
-                CicloGarantia.NINGUNO
+                CicloGarantia.NINGUNO,
+                CuentaReembolso.NINGUNA
         );
     }
 
-    public static Aval reconstituir(Long id, String estado, Invitacion invitacion, Respuesta respuesta, CicloGarantia cicloGarantia) {
-        return new Aval(id, EstadoAval.desdeNombre(estado), invitacion, respuesta, cicloGarantia);
+    public static Aval reconstituir(Long id, String estado, Invitacion invitacion, Respuesta respuesta,
+                                    CicloGarantia cicloGarantia) {
+        return reconstituir(id, estado, invitacion, respuesta, cicloGarantia, CuentaReembolso.NINGUNA);
+    }
+
+    public static Aval reconstituir(Long id, String estado, Invitacion invitacion, Respuesta respuesta,
+                                    CicloGarantia cicloGarantia, CuentaReembolso cuentaReembolso) {
+        return new Aval(id, EstadoAval.desdeNombre(estado), invitacion, respuesta, cicloGarantia, cuentaReembolso);
+    }
+
+    /** Lo que se retuvo al aval por las cuotas vencidas queda como deuda del deudor con el aval (RN-33). */
+    void registrarPagoComoAval(Dinero monto) {
+        cuentaReembolso = cuentaReembolso.conPago(Objects.requireNonNull(monto));
+    }
+
+    Result<Dinero, ErrorCredito> registrarReembolso(Dinero monto) {
+        if (monto.esCero() || monto.mayorQue(deudaPendiente())) {
+            return Result.err(new ErrorCredito.ReembolsoInvalido(deudaPendiente().toString()));
+        }
+        cuentaReembolso = cuentaReembolso.conReembolso(monto);
+        return Result.ok(deudaPendiente());
+    }
+
+    public Dinero deudaPendiente() {
+        return cuentaReembolso.deuda();
+    }
+
+    public boolean tieneDeudaPendiente() {
+        return !deudaPendiente().esCero();
     }
 
 
@@ -168,5 +200,13 @@ public final class Aval {
 
     public OffsetDateTime getFechaLiberacion() {
         return cicloGarantia.fechaLiberacion();
+    }
+
+    public Dinero getMontoPagado() {
+        return cuentaReembolso.pagado();
+    }
+
+    public Dinero getMontoReembolsado() {
+        return cuentaReembolso.reembolsado();
     }
 }

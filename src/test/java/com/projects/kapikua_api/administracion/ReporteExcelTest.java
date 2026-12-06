@@ -103,5 +103,22 @@ class ReporteExcelTest {
         assertThat(ReporteExcel.CLIENTES).extracting(ReporteExcel.Columna::titulo).startsWith("DNI", "Nombre");
         assertThat(ReporteExcel.CREDITOS).extracting(ReporteExcel.Columna::titulo).contains("Código", "TEA (%)", "Por cobrar");
         assertThat(ReporteExcel.COBRANZA).extracting(ReporteExcel.Columna::titulo).contains("Vence", "Días de atraso");
+        assertThat(ReporteExcel.CONCILIACION).extracting(ReporteExcel.Columna::titulo)
+                .contains("Operación", "Referencia externa", "Resultado", "Diferencia");
+    }
+
+    @Test
+    void elResumenDeConciliacionMuestraElResultadoYLaDiferencia() throws IOException {
+        var fila = new ReportesConsulta.FilaConciliacion("RETIRO", 9L,
+                OffsetDateTime.of(2026, 11, 7, 18, 0, 0, 0, ZoneOffset.ofHours(-5)), "****8914", Dinero.de("200"),
+                "RET-ABC", "BCO-9", "COMPLETADO", "CON_DIFERENCIA", "El banco confirmó el retiro sin notificarlo.");
+        var reporte = new Reporte<>(List.of(fila), false, List.of(new Indicador("Con diferencia", "1")), List.of());
+        var textos = partes(ReporteExcel.generar(TipoReporte.CONCILIACION, NOVIEMBRE, "CON_DIFERENCIA", reporte,
+                ReporteExcel.CONCILIACION, GENERADO)).get("xl/sharedStrings.xml");
+
+        assertThat(textos).contains("Kapikua · Reporte de conciliación · noviembre de 2026")
+                .contains("Resultado: CON_DIFERENCIA")
+                .contains("RET-ABC", "BCO-9", "CON_DIFERENCIA", "El banco confirmó el retiro sin notificarlo.");
+        assertThat(ReporteExcel.nombreArchivo(TipoReporte.CONCILIACION, NOVIEMBRE)).isEqualTo("kapikua-conciliacion-2026-11.xlsx");
     }
 }

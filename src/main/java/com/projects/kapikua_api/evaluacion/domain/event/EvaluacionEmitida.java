@@ -7,5 +7,5 @@ public record EvaluacionEmitida(
         Long evaluacionId,
         UsuarioId usuarioId,
         String recomendacion,
-        boolean requiereAval
+        boolean ofreceAval
 ) implements EventoDominio {}

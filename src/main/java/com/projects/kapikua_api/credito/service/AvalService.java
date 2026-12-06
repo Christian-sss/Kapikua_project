@@ -5,11 +5,8 @@ import com.projects.kapikua_api.credito.client.EvaluacionCrediticia;
 import com.projects.kapikua_api.credito.repository.OfertaRepository;
 import com.projects.kapikua_api.credito.client.OperacionesBilletera;
 import com.projects.kapikua_api.credito.repository.PrestamoRepository;
-import com.projects.kapikua_api.credito.model.ReglasCredito;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.dto.InvitacionAval;
-import com.projects.kapikua_api.credito.model.Oferta;
-import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.puerto.EjecutorTransaccional;
@@ -47,14 +44,27 @@ public class AvalService {
     }
 
     public Result<Void, ErrorCredito> designar(UsuarioId deudor, Long ofertaId, String celularAval) {
-        var cargada = soporte.actualizada(ofertaId, deudor);
-        if (cargada instanceof Result.Err<Oferta, ErrorCredito> err) return Result.err(err.error());
-        var oferta = ((Result.Ok<Oferta, ErrorCredito>) cargada).valor();
-        if (!oferta.getUsuarioId().equals(deudor)) return Result.err(new ErrorCredito.OfertaNoEncontrada());
-        var ev = soporte.evaluacionDe(oferta);
-        if (ev instanceof Result.Err<ResultadoEvaluacion, ErrorCredito> err) return Result.err(err.error());
-        var requiereAval = ((Result.Ok<ResultadoEvaluacion, ErrorCredito>) ev).valor().requiereAval();
+        return soporte.actualizada(ofertaId, deudor).flatMap(oferta -> oferta.getUsuarioId().equals(deudor)
+                ? soporte.evaluacionDe(oferta).flatMap(ev -> ev.ofreceAval()
+                        ? designarAval(deudor, ofertaId, celularAval)
+                        : Result.err(new ErrorCredito.AvalNoRequerido()))
+                : Result.err(new ErrorCredito.OfertaNoEncontrada()));
+    }
 
+    /** El cliente continúa con la oferta sin aval (RN-21) y la solicitud va a la entidad aliada. */
+    public Result<Void, ErrorCredito> continuarSinAval(UsuarioId deudor, Long ofertaId) {
+        var elegida = soporte.actualizada(ofertaId, deudor).flatMap(oferta -> oferta.getUsuarioId().equals(deudor)
+                ? ejecutor.ejecutarResultado(() -> {
+                    var o = ofertas.porId(ofertaId).orElseThrow();
+                    var r = o.elegirSinAval();
+                    if (r.esOk()) ofertas.guardar(o);
+                    return r;
+                })
+                : Result.err(new ErrorCredito.OfertaNoEncontrada()));
+        return elegida.flatMap(ok -> decision.pedirSiEstaLista(ofertaId));
+    }
+
+    private Result<Void, ErrorCredito> designarAval(UsuarioId deudor, Long ofertaId, String celularAval) {
         var aval = billetera.usuarioPorCelular(celularAval);
         if (aval.isEmpty()) return Result.err(new ErrorCredito.AvalNoEncontrado());
         var avalId = aval.get();
@@ -66,44 +76,41 @@ public class AvalService {
             return Result.err(new ErrorCredito.AvalNoCalifica());
         }
 
-        var reglas = soporte.reglas();
-        if (reglas instanceof Result.Err<ReglasCredito, ErrorCredito> err) return Result.err(err.error());
-        var maxAvales = ((Result.Ok<ReglasCredito, ErrorCredito>) reglas).valor().maxAvales();
-        return ejecutor.ejecutarResultado(() -> {
+        return soporte.reglas().flatMap(reglas -> ejecutor.ejecutarResultado(() -> {
             var o = ofertas.porId(ofertaId).orElseThrow();
-            var designado = o.designarAval(avalId, requiereAval, maxAvales, soporte.ahora());
+            var designado = o.designarAval(avalId, reglas.maxAvales(), soporte.ahora());
             if (designado.esOk()) ofertas.guardar(o);
-            return designado.map(a -> null);
-        });
+            return designado.<Void>map(a -> null);
+        }));
     }
 
     public Result<InvitacionAval, ErrorCredito> invitacion(UsuarioId aval, Long ofertaId) {
-        var cargada = soporte.actualizada(ofertaId, aval);
-        if (cargada instanceof Result.Err<Oferta, ErrorCredito> err) return Result.err(err.error());
-        var oferta = ((Result.Ok<Oferta, ErrorCredito>) cargada).valor();
-        var invitacion = oferta.invitacionPendientePara(aval);
-        if (invitacion.isEmpty()) return Result.err(new ErrorCredito.InvitacionNoEncontrada());
-        var ev = soporte.evaluacionDe(oferta);
-        if (ev instanceof Result.Err<ResultadoEvaluacion, ErrorCredito> err) return Result.err(err.error());
-        var c = ((Result.Ok<ResultadoEvaluacion, ErrorCredito>) ev).valor().condiciones();
-        var plazo = ((Result.Ok<ReglasCredito, ErrorCredito>) soporte.reglas()).valor().plazoRespuestaAval();
-
-        var codigo = codigos.generar(aval, CodigoUnSoloUso.Proposito.ACEPTAR_AVAL, detalle(ofertaId));
-        return Result.ok(new InvitacionAval(ofertaId, clientes.nombreEnmascarado(oferta.getUsuarioId()), c.monto(),
-                c.cuotas(), c.cuota(), c.tea(), c.porcentajeRetencion(),
-                invitacion.get().venceEn(plazo, oferta.finVigencia(clock.getZone())), codigo));
+        return soporte.actualizada(ofertaId, aval).flatMap(oferta -> {
+            var invitacion = oferta.invitacionPendientePara(aval);
+            if (invitacion.isEmpty()) return Result.err(new ErrorCredito.InvitacionNoEncontrada());
+            return soporte.evaluacionDe(oferta).flatMap(ev -> soporte.reglas().map(reglas -> {
+                var c = ev.condicionesElegidas(true);
+                var plazo = reglas.plazoRespuestaAval();
+                var codigo = codigos.generar(aval, CodigoUnSoloUso.Proposito.ACEPTAR_AVAL, detalle(ofertaId));
+                return new InvitacionAval(ofertaId, clientes.nombreEnmascarado(oferta.getUsuarioId()), c.monto(),
+                        c.cuotas(), c.cuota(), c.tea(), reglas.retencionMaxAval(),
+                        invitacion.get().venceEn(plazo, oferta.finVigencia(clock.getZone())), codigo);
+            }));
+        });
     }
 
     public Result<Void, ErrorCredito> responder(UsuarioId aval, Long ofertaId, boolean acepta, String codigo,
                                                 String dispositivo) {
-        var cargada = soporte.actualizada(ofertaId, aval);
-        if (cargada instanceof Result.Err<Oferta, ErrorCredito> err) return Result.err(err.error());
-        var oferta = ((Result.Ok<Oferta, ErrorCredito>) cargada).valor();
-        if (oferta.invitacionPendientePara(aval).isEmpty()) return Result.err(new ErrorCredito.InvitacionNoEncontrada());
-        var ev = soporte.evaluacionDe(oferta);
-        if (ev instanceof Result.Err<ResultadoEvaluacion, ErrorCredito> err) return Result.err(err.error());
-        var porcentaje = ((Result.Ok<ResultadoEvaluacion, ErrorCredito>) ev).valor().condiciones().porcentajeRetencion();
+        return soporte.actualizada(ofertaId, aval)
+                .flatMap(oferta -> oferta.invitacionPendientePara(aval).isPresent()
+                        ? soporte.reglas()
+                        : Result.err(new ErrorCredito.InvitacionNoEncontrada()))
+                .flatMap(reglas -> registrarRespuesta(aval, ofertaId, acepta, codigo, dispositivo,
+                        reglas.retencionMaxAval()));
+    }
 
+    private Result<Void, ErrorCredito> registrarRespuesta(UsuarioId aval, Long ofertaId, boolean acepta, String codigo,
+                                                          String dispositivo, int porcentaje) {
         if (acepta) {
             var valido = codigos.validar(aval, CodigoUnSoloUso.Proposito.ACEPTAR_AVAL, detalle(ofertaId), codigo);
             if (valido instanceof Result.Err<Void, CodigoUnSoloUso.CodigoError> err) {

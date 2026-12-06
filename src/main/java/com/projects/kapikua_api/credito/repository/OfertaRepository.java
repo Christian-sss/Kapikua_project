@@ -54,6 +54,18 @@ public class OfertaRepository {
                 .map(OfertaMapper::aModelo).toList();
     }
 
+    /** Oferta cuyo aval pagó cuotas que el deudor aún no le reembolsa (RN-33). */
+    public Optional<Long> conDeudaConAvalDe(UsuarioId deudor) {
+        return jdbc.sql("""
+                        select oferta_id from credito.aval
+                        where usuario_deudor_id = :deudor and monto_pagado > monto_reembolsado
+                        order by id limit 1
+                        """)
+                .param("deudor", deudor.valor())
+                .query(Long.class)
+                .optional();
+    }
+
     public boolean tieneGarantiaActiva(UsuarioId avalId) {
         return jdbc.sql("""
                         select exists (select 1 from credito.aval

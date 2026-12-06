@@ -1,8 +1,10 @@
 package com.projects.kapikua_api.evaluacion.domain.service;
 
 import com.projects.kapikua_api.evaluacion.domain.error.ErrorEvaluacion;
+import com.projects.kapikua_api.evaluacion.domain.model.AvalCalificado;
 import com.projects.kapikua_api.evaluacion.domain.model.ClasificacionSbs;
 import com.projects.kapikua_api.evaluacion.domain.model.CobrosDelPeriodo;
+import com.projects.kapikua_api.evaluacion.domain.model.CondicionesNivel;
 import com.projects.kapikua_api.evaluacion.domain.model.CondicionesSugeridas;
 import com.projects.kapikua_api.evaluacion.domain.model.ConfiguracionFactoresScore;
 import com.projects.kapikua_api.evaluacion.domain.model.ContextoEvaluacion;
@@ -11,9 +13,12 @@ import com.projects.kapikua_api.evaluacion.domain.model.Evaluacion;
 import com.projects.kapikua_api.evaluacion.domain.model.FactorEvaluado;
 import com.projects.kapikua_api.evaluacion.domain.model.HistorialCrediticio;
 import com.projects.kapikua_api.evaluacion.domain.model.InformeCentral;
+import com.projects.kapikua_api.evaluacion.domain.model.LimitesCredito;
 import com.projects.kapikua_api.evaluacion.domain.model.ParametrosCredito;
+import com.projects.kapikua_api.evaluacion.domain.model.ReglasScore.ReglasRecomendacion;
 import com.projects.kapikua_api.evaluacion.domain.model.SolicitudCredito;
-import com.projects.kapikua_api.evaluacion.domain.model.UsoMinimo;
+import com.projects.kapikua_api.evaluacion.domain.service.score.DatosScore;
+import com.projects.kapikua_api.evaluacion.domain.service.score.FactoresScore;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.MatematicaFinanciera;
 import com.projects.kapikua_api.shared.Result;
@@ -22,7 +27,6 @@ import com.projects.kapikua_api.shared.UsuarioId;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.OffsetDateTime;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
@@ -39,87 +43,228 @@ public final class PoliticaCredito {
     private PoliticaCredito() {
     }
 
-    public static Result<Void, ErrorEvaluacion> verificarElegibilidad(
+    /**
+     * Solicitud que ya pasó la verificación de elegibilidad. Solo {@link #verificarElegibilidad} puede crearla,
+     * así que {@link #evaluar} nunca recibe una solicitud sin verificar.
+     */
+    public static final class SolicitudElegible {
+        private final SolicitudCredito solicitud;
+        private final CobrosDelPeriodo cobros;
+        private final HistorialCrediticio historial;
+        private final ParametrosCredito parametros;
+        private final CondicionesNivel nivel;
+
+        private SolicitudElegible(
+                SolicitudCredito solicitud,
+                CobrosDelPeriodo cobros,
+                HistorialCrediticio historial,
+                ParametrosCredito parametros,
+                CondicionesNivel nivel
+        ) {
+            this.solicitud = solicitud;
+            this.cobros = cobros;
+            this.historial = historial;
+            this.parametros = parametros;
+            this.nivel = nivel;
+        }
+    }
+
+    public static Result<SolicitudElegible, ErrorEvaluacion> verificarElegibilidad(
             SolicitudCredito solicitud,
             CobrosDelPeriodo cobros,
             HistorialCrediticio historial,
             ParametrosCredito p
     ) {
         var nivel = p.reglasNivel().nivel(historial.getNivel());
-        if (solicitud.monto().esCero()) return Result.err(new ErrorEvaluacion.MontoInvalido());
+
+        if (solicitud.monto().esCero())
+            return Result.err(new ErrorEvaluacion.MontoInvalido());
+
+        var falta = p.usoMinimoPara(historial.getNivel()).faltante(cobros);
+
+        if (falta.isPresent())
+            return Result.err(new ErrorEvaluacion.BilleteraSinUsoMinimo(falta.get()));
+
         var cuotasMinimas = p.limitesCredito().cuotasMinimas();
+
         if (solicitud.cuotas() < cuotasMinimas || solicitud.cuotas() > nivel.maxCuotas()) {
             return Result.err(new ErrorEvaluacion.CuotasFueraDeRango(cuotasMinimas, nivel.maxCuotas()));
         }
-        var falta = faltaUsoMinimo(cobros, p.usoMinimo());
-        if (falta != null) return Result.err(new ErrorEvaluacion.BilleteraSinUsoMinimo(falta));
-        return Result.ok();
+
+        return Result.ok(new SolicitudElegible(solicitud, cobros, historial, p, nivel));
     }
 
     public static Result<Evaluacion, ErrorEvaluacion> evaluar(
             UsuarioId usuarioId,
+            SolicitudElegible elegible,
+            InformeCentral central,
+            OffsetDateTime ahora
+    ) {
+        var solicitud = elegible.solicitud;
+        var cobros = elegible.cobros;
+        var historial = elegible.historial;
+        var p = elegible.parametros;
+        var nivel = elegible.nivel;
+
+        var limites = p.limitesCredito();
+        var reglas = p.score().recomendacion();
+
+        var eliminatoria = reglaEliminatoria(solicitud, central, historial, limites.deudaMaxima());
+
+        if (eliminatoria.isPresent()) {
+            return Result.ok(recomendar(contextoEliminado(usuarioId, solicitud, central, reglas, ahora, eliminatoria)));
+        }
+
+        var capacidad = CapacidadPago.de(nivel, limites, cobros);
+
+        var detalleScore = calcularScore(solicitud, cobros, central, historial, capacidad, p.score().factores());
+
+        var puntaje = detalleScore.puntaje();
+        var montoSinAval = ajustarPorRiesgo(montoPosible(solicitud, nivel, porcentajeSinAval(p, nivel), tope(p, nivel, false),
+                capacidad), solicitud, puntaje, central, reglas);
+        var montoConAval = montoConAval(solicitud, nivel, p, capacidad, puntaje, central, reglas)
+                .filter(m -> m.mayorQue(montoSinAval));
+
+        var oferta = armarOferta(montoSinAval, montoConAval, solicitud, capacidad, p);
+        var contexto = new ContextoEvaluacion(usuarioId, solicitud, central, detalleScore,
+                reglas, ahora, Optional.of(oferta), Optional.empty());
+        return Result.ok(recomendar(contexto));
+    }
+
+    private static ContextoEvaluacion contextoEliminado(
+            UsuarioId usuarioId,
+            SolicitudCredito solicitud,
+            InformeCentral central,
+            ReglasRecomendacion reglas,
+            OffsetDateTime ahora,
+            Optional<String> motivo
+    ) {
+        return new ContextoEvaluacion(usuarioId, solicitud, central, new Evaluacion.DetalleScore(null, List.of()),
+                reglas, ahora, Optional.empty(), motivo);
+    }
+
+    /**
+     * Cifras de capacidad de pago que se calculan una vez y usan el score, el monto posible y la oferta.
+     */
+    private record CapacidadPago(BigDecimal tea, BigDecimal tasaSemanal, BigDecimal promedioSemanal,
+                                 BigDecimal cuotaMaxima) {
+        static CapacidadPago de(CondicionesNivel nivel, LimitesCredito limites, CobrosDelPeriodo cobros) {
+            var tea = nivel.tea().min(limites.tasaMaxima());
+            var promedio = cobros.promedioSemanal();
+            return new CapacidadPago(tea, MatematicaFinanciera.tasaSemanal(tea), promedio,
+                    aplicarPorcentaje(promedio, limites.porcentajeCapacidadPago()));
+        }
+    }
+
+    private static Evaluacion.DetalleScore calcularScore(
             SolicitudCredito solicitud,
             CobrosDelPeriodo cobros,
             InformeCentral central,
             HistorialCrediticio historial,
-            ParametrosCredito p,
-            OffsetDateTime ahora
+            CapacidadPago capacidad,
+            ConfiguracionFactoresScore configuracion
     ) {
-        var elegibilidad = verificarElegibilidad(solicitud, cobros, historial, p);
+        var cuotaPedida = MatematicaFinanciera.cuota(solicitud.monto(), capacidad.tasaSemanal(), solicitud.cuotas());
 
-        if (elegibilidad instanceof Result.Err<Void, ErrorEvaluacion> err)
-            return Result.err(err.error());
+        var datos = new DatosScore(cobros, central, historial, cuotaPedida, capacidad.cuotaMaxima());
+        var factores = FactoresScore.evaluar(datos, configuracion);
 
-        var limites = p.limitesCredito();
+        var score = factores.stream()
+                .map(FactorEvaluado::aporte)
+                .reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(0, RoundingMode.HALF_UP)
+                .intValueExact();
 
-        var reglasScore = p.score();
+        return new Evaluacion.DetalleScore(score, factores);
+    }
 
-        var eliminatoria = reglaEliminatoria(solicitud, central, historial, limites.deudaMaxima());
-        if (eliminatoria.isPresent()) {
-            var contexto = new ContextoEvaluacion(usuarioId, solicitud, central, new Evaluacion.DetalleScore(null, List.of()),
-                    reglasScore.recomendacion(), ahora, Optional.empty(), eliminatoria);
-            return Result.ok(recomendar(contexto));
+
+    /**
+     * Monto con aval (RN-13, RN-21): solo en los niveles que lo permiten (0 a 2), con el porcentaje completo del
+     * nivel y, en el nivel 0, con el tope fijo con aval.
+     */
+    private static Optional<Dinero> montoConAval(
+            SolicitudCredito solicitud,
+            CondicionesNivel nivel,
+            ParametrosCredito p,
+            CapacidadPago capacidad,
+            int puntaje,
+            InformeCentral central,
+            ReglasRecomendacion reglas
+    ) {
+        if (!p.reglasNivel().ofreceAval(nivel.nivel())) return Optional.empty();
+        var posible = montoPosible(solicitud, nivel, nivel.porcentajeCapacidad(), tope(p, nivel, true), capacidad);
+        return Optional.of(ajustarPorRiesgo(posible, solicitud, puntaje, central, reglas));
+    }
+
+    /** En los niveles 1 y 2, sin aval se aplica solo una parte del porcentaje del nivel (RN-13, RN-14). */
+    private static BigDecimal porcentajeSinAval(ParametrosCredito p, CondicionesNivel nivel) {
+        var reglasNivel = p.reglasNivel();
+        if (reglasNivel.esArranque(nivel.nivel()) || !reglasNivel.ofreceAval(nivel.nivel())) {
+            return nivel.porcentajeCapacidad();
         }
+        return aplicarPorcentaje(nivel.porcentajeCapacidad(), reglasNivel.porcentajeSinAval());
+    }
 
-        var nivel = p.reglasNivel().nivel(historial.getNivel());
+    /** Tope por operación; en el nivel 0, además, el tope fijo sin aval o con aval (RN-14). */
+    private static Dinero tope(ParametrosCredito p, CondicionesNivel nivel, boolean conAval) {
+        var topePorOperacion = p.limitesCredito().topePorOperacion();
+        var reglasNivel = p.reglasNivel();
+        if (!reglasNivel.esArranque(nivel.nivel())) return topePorOperacion;
+        var topeArranque = reglasNivel.topesArranque().tope(conAval);
+        return topeArranque.menorQue(topePorOperacion) ? topeArranque : topePorOperacion;
+    }
 
-        var tea = nivel.tea().min(limites.tasaMaxima());
-
-        var i = MatematicaFinanciera.tasaSemanal(tea);
-
-        var promedio = cobros.promedioSemanal();
-
-        var cuotaMaxima = promedio.multiply(limites.porcentajeCapacidadPago())
-                .divide(CIEN, 10, RoundingMode.HALF_EVEN);
-        var capacidadNivel = MatematicaFinanciera.valorPresente(cuotaMaxima, i, nivel.maxCuotas())
-                .multiply(nivel.porcentajeCapacidad()).divide(CIEN, 10, RoundingMode.HALF_EVEN);
-        var capacidadConSusCuotas = MatematicaFinanciera.valorPresente(cuotaMaxima, i, solicitud.cuotas());
-        var montoPosible = Stream.of(solicitud.monto().valor(), capacidadNivel, capacidadConSusCuotas,
-                        limites.topePorOperacion().valor())
+    private static BigDecimal montoPosible(
+            SolicitudCredito solicitud,
+            CondicionesNivel nivel,
+            BigDecimal porcentajeNivel,
+            Dinero tope,
+            CapacidadPago capacidad
+    ) {
+        var cuotaMaxima = capacidad.cuotaMaxima();
+        var tasaSemanal = capacidad.tasaSemanal();
+        var capacidadNivel = aplicarPorcentaje(
+                MatematicaFinanciera.valorPresente(cuotaMaxima, tasaSemanal, nivel.maxCuotas()), porcentajeNivel);
+        var capacidadConSusCuotas = MatematicaFinanciera.valorPresente(cuotaMaxima, tasaSemanal, solicitud.cuotas());
+        return Stream.of(solicitud.monto().valor(), capacidadNivel, capacidadConSusCuotas, tope.valor())
                 .min(BigDecimal::compareTo).orElseThrow()
                 .setScale(2, RoundingMode.DOWN);
+    }
 
-        var cuotaPedida = MatematicaFinanciera.cuota(solicitud.monto(), i, solicitud.cuotas());
-        var factores = factores(cobros, central, historial, cuotaPedida, cuotaMaxima, reglasScore.factores());
-        var score = factores.stream().map(FactorEvaluado::aporte).reduce(BigDecimal.ZERO, BigDecimal::add)
-                .setScale(0, RoundingMode.HALF_UP).intValueExact();
-
-        var reglas = reglasScore.recomendacion();
+    private static Dinero ajustarPorRiesgo(
+            BigDecimal montoPosible,
+            SolicitudCredito solicitud,
+            int score,
+            InformeCentral central,
+            ReglasRecomendacion reglas
+    ) {
         if (score >= reglas.scoreAjuste()
                 && ContextoEvaluacion.requiereAjustePorRiesgo(score, central.clasificacion(), reglas)) {
             var montoAjustado = solicitud.monto().valor().multiply(reglas.porcentajeAjuste())
                     .divide(CIEN, 2, RoundingMode.DOWN);
-            montoPosible = montoPosible.min(montoAjustado);
+            return Dinero.de(montoPosible.min(montoAjustado));
         }
-        var monto = Dinero.de(montoPosible);
-        var cuota = MatematicaFinanciera.cuota(monto, i, solicitud.cuotas());
-        var condiciones = new CondicionesSugeridas(monto, solicitud.cuotas(), tea, cuota,
-                p.retencion().porcentaje(cuota, promedio));
-        var requiereAval = historial.getNivel() <= p.reglasNivel().nivelMaxConAval();
-        var oferta = new OfertaViable(condiciones, limites.cuotaMinima(), requiereAval);
-        var contexto = new ContextoEvaluacion(usuarioId, solicitud, central, new Evaluacion.DetalleScore(score, factores),
-                reglas, ahora, Optional.of(oferta), Optional.empty());
-        return Result.ok(recomendar(contexto));
+        return Dinero.de(montoPosible);
+    }
+
+
+    private static OfertaViable armarOferta(
+            Dinero monto,
+            Optional<Dinero> montoConAval,
+            SolicitudCredito solicitud,
+            CapacidadPago capacidad,
+            ParametrosCredito p
+    ) {
+        var cuota = MatematicaFinanciera.cuota(monto, capacidad.tasaSemanal(), solicitud.cuotas());
+
+        var condiciones = new CondicionesSugeridas(monto, solicitud.cuotas(), capacidad.tea(), cuota,
+                p.retencion().porcentaje(cuota, capacidad.promedioSemanal()));
+        return new OfertaViable(condiciones, p.limitesCredito().cuotaMinima(), montoConAval);
+    }
+
+    private static BigDecimal aplicarPorcentaje(BigDecimal base, BigDecimal porcentaje) {
+        return base.multiply(porcentaje).divide(CIEN, 10, RoundingMode.HALF_EVEN);
     }
 
     private static Evaluacion recomendar(ContextoEvaluacion contexto) {
@@ -128,28 +273,41 @@ public final class PoliticaCredito {
                 .findFirst().orElseThrow().evaluar(contexto);
     }
 
-    public static Result<Void, ErrorEvaluacion> evaluarAval(boolean identidadValidada, InformeCentral central,
-                                                            HistorialCrediticio historial) {
-        if (!identidadValidada) return Result.err(new ErrorEvaluacion.AvalIdentidadNoValidada());
-        if (central.clasificacion() != ClasificacionSbs.NORMAL)
-            return Result.err(new ErrorEvaluacion.AvalClasificacionNoNormal());
-        if (historial.isBloqueadoInterno()) return Result.err(new ErrorEvaluacion.AvalBloqueado());
-        return Result.ok();
+    public static Result<AvalCalificado, ErrorEvaluacion> evaluarAval(
+            boolean identidadValidada,
+            InformeCentral central,
+            HistorialCrediticio historial
+    ) {
+        if (!identidadValidada)
+            return Result.err(new ErrorEvaluacion.AvalIdentidadNoValidada());
+
+        return validarAval(central, historial);
     }
 
-    private static String faltaUsoMinimo(CobrosDelPeriodo c, UsoMinimo p) {
-        var faltas = new ArrayList<String>();
-        if (c.diasAntiguedad() < p.usoMinDias()) {
-            faltas.add("tu billetera debe tener al menos " + p.usoMinDias() + " días (tiene " + c.diasAntiguedad() + ")");
-        }
-        if (c.semanasConCobros() < p.usoMinSemanasConCobro()) {
-            faltas.add("necesitas cobros en al menos " + p.usoMinSemanasConCobro() + " semanas (tienes "
-                    + c.semanasConCobros() + ")");
-        }
-        if (c.cantidadCobros() < p.usoMinCobros()) {
-            faltas.add("necesitas al menos " + p.usoMinCobros() + " cobros recibidos (tienes " + c.cantidadCobros() + ")");
-        }
-        return faltas.isEmpty() ? null : String.join("; ", faltas);
+    private static Result<AvalCalificado, ErrorEvaluacion> validarAval(
+            InformeCentral informeCentral,
+            HistorialCrediticio historial
+    ) {
+
+        if (informeCentral.clasificacion() != ClasificacionSbs.NORMAL)
+            return Result.err(new ErrorEvaluacion.AvalClasificacionNoNormal());
+
+        if (historial.isBloqueadoInterno())
+            return Result.err(new ErrorEvaluacion.AvalBloqueado());
+
+        return Result.ok(new AvalCalificado(historial.getUsuarioId(), informeCentral.clasificacion(),
+                historial.getMaxDiasAtraso()));
+    }
+
+
+
+    /**
+     * RN-08: un cliente sin créditos previos que ya cumple el uso mínimo del nivel 1 se evalúa en el nivel 1.
+     * Devuelve {@code true} si el historial cambió y hay que guardarlo.
+     */
+    public static boolean ubicarNivelDeArranque(HistorialCrediticio historial, CobrosDelPeriodo cobros,
+                                                ParametrosCredito p) {
+        return historial.getNivel() == 0 && p.usoMinimo().cumple(cobros) && historial.saltarArranque();
     }
 
     private static Optional<String> reglaEliminatoria(SolicitudCredito s, InformeCentral central, HistorialCrediticio h,
@@ -162,60 +320,5 @@ public final class PoliticaCredito {
             return Optional.of("Tu deuda total en el sistema financiero más este crédito superaría " + deudaMaxima + ".");
         }
         return Optional.empty();
-    }
-
-    private static List<FactorEvaluado> factores(
-            CobrosDelPeriodo c,
-            InformeCentral central,
-            HistorialCrediticio h,
-            Dinero cuotaPedida,
-            BigDecimal cuotaMaxima,
-            ConfiguracionFactoresScore configuracion
-    ) {
-        var ponderaciones = configuracion.ponderaciones();
-        var referencias = configuracion.referencias();
-        var puntajesSbs = configuracion.puntajesSbs();
-        var regularidad = c.semanas() == 0 ? BigDecimal.ZERO
-                : porcentaje(BigDecimal.valueOf(c.semanasConCobros()), BigDecimal.valueOf(c.semanas()));
-        var holgura = cuotaMaxima.signum() == 0 ? BigDecimal.ZERO
-                : acotar(CIEN.subtract(porcentaje(cuotaPedida.valor(), cuotaMaxima)));
-        var historial = h.esNuevo() ? referencias.historialNuevo()
-                : acotar(CIEN.subtract(referencias.historialMenosPorDia()
-                .multiply(BigDecimal.valueOf(h.getMaxDiasAtraso()))));
-        var pagadores = acotar(porcentaje(BigDecimal.valueOf(c.pagadoresDistintos()),
-                BigDecimal.valueOf(referencias.refPagadores())));
-        var antiguedad = acotar(porcentaje(BigDecimal.valueOf(c.diasAntiguedad()),
-                BigDecimal.valueOf(referencias.refAntiguedadDias())));
-        var clasificacion = central.clasificacion() == null ? puntajesSbs.sinHistorial()
-                : switch (central.clasificacion()) {
-            case NORMAL -> puntajesSbs.normal();
-            case CPP -> puntajesSbs.cpp();
-            default -> BigDecimal.ZERO;
-        };
-        return List.of(
-                new FactorEvaluado("regularidad_cobros", c.semanasConCobros() + "/" + c.semanas() + " semanas",
-                        redondear(regularidad), ponderaciones.regularidad()),
-                new FactorEvaluado("holgura_cuota", cuotaPedida + " de " + Dinero.de(cuotaMaxima) + " posibles",
-                        redondear(holgura), ponderaciones.holgura()),
-                new FactorEvaluado("historial_kapikua", h.esNuevo() ? "sin créditos previos"
-                        : h.getMaxDiasAtraso() + " días de mayor atraso", redondear(historial), ponderaciones.historial()),
-                new FactorEvaluado("pagadores_distintos", String.valueOf(c.pagadoresDistintos()),
-                        redondear(pagadores), ponderaciones.pagadores()),
-                new FactorEvaluado("antiguedad_billetera", c.diasAntiguedad() + " días",
-                        redondear(antiguedad), ponderaciones.antiguedad()),
-                new FactorEvaluado("clasificacion_sbs", central.clasificacion() == null ? "sin historial"
-                        : central.clasificacion().name(), redondear(clasificacion), ponderaciones.clasificacion()));
-    }
-
-    private static BigDecimal porcentaje(BigDecimal parte, BigDecimal total) {
-        return parte.multiply(CIEN).divide(total, 10, RoundingMode.HALF_EVEN);
-    }
-
-    private static BigDecimal acotar(BigDecimal puntaje) {
-        return puntaje.max(BigDecimal.ZERO).min(CIEN);
-    }
-
-    private static BigDecimal redondear(BigDecimal puntaje) {
-        return puntaje.setScale(2, RoundingMode.HALF_EVEN);
     }
 }

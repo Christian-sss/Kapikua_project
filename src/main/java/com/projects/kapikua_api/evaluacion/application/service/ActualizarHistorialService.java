@@ -44,6 +44,11 @@ public class ActualizarHistorialService implements ActualizarHistorialUseCase {
         aplicar(usuarioId, (h, p) -> h.registrarCreditoPagado(pagadoPorAval, p));
     }
 
+    @Override
+    public void registrarReembolsoAval(UsuarioId usuarioId) {
+        aplicar(usuarioId, (h, p) -> h.desbloquearPorReembolsoAval(p));
+    }
+
     private void aplicar(UsuarioId usuarioId, BiConsumer<HistorialCrediticio, ReglasNivel> cambio) {
         var resultado = parametros.vigentes(LocalDate.now(clock));
         if (!(resultado instanceof Result.Ok<ParametrosCredito, ?> ok)) {

@@ -27,5 +27,14 @@ public record ConfiguracionFactoresScore(
         }
     }
 
-    public record PuntajesClasificacionSbs(BigDecimal normal, BigDecimal sinHistorial, BigDecimal cpp) {}
+    public record PuntajesClasificacionSbs(BigDecimal normal, BigDecimal sinHistorial, BigDecimal cpp) {
+        public BigDecimal puntaje(ClasificacionSbs clasificacion) {
+            if (clasificacion == null) return sinHistorial;
+            return switch (clasificacion) {
+                case NORMAL -> normal;
+                case CPP -> cpp;
+                default -> BigDecimal.ZERO;
+            };
+        }
+    }
 }

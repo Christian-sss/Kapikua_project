@@ -47,6 +47,7 @@ class CierreCobranzaTest {
         ok(p.aplicarAnticipado(p.montoAnticipadoTotal(), ModalidadPago.TOTAL, Dinero.CERO, 901L, AHORA));
         var oferta = mock(Oferta.class);
         when(ofertas.porId(7L)).thenReturn(Optional.of(oferta));
+        when(oferta.deudaConAval()).thenReturn(Dinero.CERO);
 
         assertThat(ok(cierre.cerrar(p, Dinero.CERO))).isTrue();
 

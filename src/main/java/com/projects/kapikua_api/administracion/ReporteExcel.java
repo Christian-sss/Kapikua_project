@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.administracion;
 
 import com.projects.kapikua_api.administracion.ReportesConsulta.FilaCliente;
+import com.projects.kapikua_api.administracion.ReportesConsulta.FilaConciliacion;
 import com.projects.kapikua_api.administracion.ReportesConsulta.FilaCredito;
 import com.projects.kapikua_api.administracion.ReportesConsulta.FilaCuota;
 import com.projects.kapikua_api.administracion.ReportesConsulta.FilaTransaccion;
@@ -70,6 +71,18 @@ final class ReporteExcel {
             new Columna<>("Estado", FilaCuota::estado, null, 11),
             new Columna<>("Fecha de pago", FilaCuota::fechaPago, FECHA, 13),
             new Columna<>("Días de atraso", FilaCuota::diasAtraso, ENTERO, 13));
+
+    static final List<Columna<FilaConciliacion>> CONCILIACION = List.of(
+            new Columna<>("Operación", FilaConciliacion::operacion, null, 11),
+            new Columna<>("N.°", FilaConciliacion::id, ENTERO, 8),
+            new Columna<>("Fecha", f -> fechaHora(f.fecha()), FECHA_HORA, 17),
+            new Columna<>("DNI", FilaConciliacion::dni, null, 12),
+            new Columna<>("Monto", f -> soles(f.monto()), SOLES, 13),
+            new Columna<>("Referencia", FilaConciliacion::referencia, null, 22),
+            new Columna<>("Referencia externa", FilaConciliacion::referenciaExterna, null, 22),
+            new Columna<>("Estado", FilaConciliacion::estado, null, 13),
+            new Columna<>("Resultado", FilaConciliacion::resultado, null, 16),
+            new Columna<>("Diferencia", FilaConciliacion::diferencia, null, 60));
 
     private ReporteExcel() {}
 
