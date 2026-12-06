@@ -44,4 +44,12 @@ class DineroTest {
         assertThatThrownBy(() -> Dinero.de("-0.01")).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> Dinero.de("1").restar(Dinero.de("2"))).isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void rechazaMontosNulosYSeVeComoSoles() {
+        assertThatThrownBy(() -> new Dinero(null)).isInstanceOf(IllegalArgumentException.class);
+        assertThat(Dinero.de("12.5").toString()).isEqualTo("S/ 12.50");
+        assertThat(Dinero.CERO.esCero()).isTrue();
+        assertThat(Dinero.de("1").esCero()).isFalse();
+    }
 }

@@ -49,4 +49,10 @@ class ResultTest {
         assertThat(okTraducido).isEqualTo(Result.ok(7));
         assertThat(errTraducido).isEqualTo(Result.err(new ErrorB("billetera: sin saldo")));
     }
+
+    @Test
+    void unErrorNoPuedeSerNulo() {
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> Result.<Integer, ErrorA>err(null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
 }

@@ -1,0 +1,44 @@
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kapikua_monolito"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  rabbitmq:
+    image: rabbitmq:3-management
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  monolito:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_monolito
+      KAPIKUA_DB_USUARIO: kapikua_monolito
+      KAPIKUA_DB_CLAVE: kapikua_monolito
+      KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+      KAPIKUA_COOKIE_SEGURA: "false"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:
