@@ -13,6 +13,8 @@ import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.puerto.EjecutorTransaccional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -22,6 +24,8 @@ import java.util.UUID;
 
 @Service
 public class PagosService {
+    private static final Logger log = LoggerFactory.getLogger(PagosService.class);
+
     private final PrestamoRepository prestamos;
     private final OperacionesBilletera billetera;
     private final SoporteOfertas soporte;
@@ -62,7 +66,7 @@ public class PagosService {
                     var ahora = soporte.ahora();
                     return p.aplicarPago(a.cuotas(), c.cobrado(), true, c.transaccionId(), Origen.DEUDOR, false,
                                     LocalDate.now(clock), ahora)
-                            .flatMap(sobrante -> cierre.cerrar(p, sobrante)).map(pagado -> c.cobrado());
+                            .flatMap(sobrante -> cierre.cerrar(p, sobrante, "LIB-" + referencia)).map(pagado -> c.cobrado());
                 });
     }
 
@@ -111,7 +115,7 @@ public class PagosService {
                         if (!c.nuevo()) return Result.ok(c.cobrado());
                         var ahora = soporte.ahora();
                         return p.aplicarAnticipado(c.cobrado(), modalidad, c.deApartado(), c.transaccionId(), ahora)
-                                .flatMap(sobrante -> cierre.cerrar(p, sobrante)).map(pagado -> c.cobrado());
+                                .flatMap(sobrante -> cierre.cerrar(p, sobrante, "LIB-" + referencia)).map(pagado -> c.cobrado());
                     });
         });
     }
@@ -122,8 +126,13 @@ public class PagosService {
             if (activo.isEmpty()) return Result.<Dinero, ErrorCredito>err(new ErrorCredito.PrestamoNoEncontrado());
             var p = activo.get();
             return p.revocarCargo(soporte.ahora()).flatMap(liberado ->
-                    billetera.liberarApartado(usuarioId, liberado).map(ok -> {
+                    billetera.liberarApartado(usuarioId, liberado, "LIB-REVOCA-" + p.getId()).map(ok -> {
                         prestamos.guardar(p);
+                        // CU-06: sin cargo autorizado no se retiene. Si billetera no responde, lo que aparte después
+                        // lo devuelve aplicarRetencion (montoARetener es cero sin cargo autorizado).
+                        if (billetera.desactivarRetencion(usuarioId, p.getId()) instanceof Result.Err<Void, ErrorCredito> err) {
+                            log.warn("No se pudo desactivar la retención del préstamo {}: {}", p.getId(), err.error().mensaje());
+                        }
                         return liberado;
                     }));
         });

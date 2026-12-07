@@ -14,14 +14,14 @@ class ConciliacionBilletera {
     /** Mismo contenido que el resumen de billetera: revisadas, con diferencia y pendientes. */
     record ResumenConciliacion(LocalDate dia, int revisadas, int diferencias, int pendientes) {}
 
-    private final ClienteInterno monolito;
+    private final ClienteInterno billetera;
 
-    ConciliacionBilletera(@Qualifier("monolitoLento") ClienteInterno monolito) {
-        this.monolito = monolito;
+    ConciliacionBilletera(@Qualifier("billeteraLento") ClienteInterno billetera) {
+        this.billetera = billetera;
     }
 
     ResumenConciliacion conciliar(LocalDate dia) {
-        return switch (monolito.post("/internal/conciliacion/ejecutar?dia={dia}", null, ResumenConciliacion.class, dia.toString())) {
+        return switch (billetera.post("/internal/conciliacion/ejecutar?dia={dia}", null, ResumenConciliacion.class, dia.toString())) {
             case Result.Ok<ResumenConciliacion, ErrorInterno> ok -> ok.valor();
             case Result.Err<ResumenConciliacion, ErrorInterno> err -> throw new IllegalStateException(
                     "No se pudo ejecutar la conciliación: " + err.error().mensaje() + " " + err.error().detalle());

@@ -7,6 +7,8 @@ import com.projects.kapikua_api.credito.repository.OfertaRepository;
 import com.projects.kapikua_api.credito.repository.PrestamoRepository;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Clock;
@@ -20,6 +22,8 @@ import java.time.OffsetDateTime;
  */
 @Component
 class CierreCobranza {
+    private static final Logger log = LoggerFactory.getLogger(CierreCobranza.class);
+
     private final PrestamoRepository prestamos;
     private final OfertaRepository ofertas;
     private final OperacionesBilletera billetera;
@@ -35,18 +39,30 @@ class CierreCobranza {
         this.clock = clock;
     }
 
-    Result<Boolean, ErrorCredito> cerrar(Prestamo p, Dinero apartadoSobrante) {
+    /** {@code referencia}: la de la liberación del apartado en billetera, propia de este cobro (idempotente). */
+    Result<Boolean, ErrorCredito> cerrar(Prestamo p, Dinero apartadoSobrante, String referencia) {
         var liberacion = apartadoSobrante.esCero() ? Result.<ErrorCredito>ok()
-                : billetera.liberarApartado(p.getUsuarioId(), apartadoSobrante);
+                : billetera.liberarApartado(p.getUsuarioId(), apartadoSobrante, referencia);
         return liberacion.map(ok -> {
             prestamos.guardar(p);
             publicador.pagosRegistrados(p);
             if (p.estaPagado()) {
                 var debeAlAval = liberarAval(p);
+                desactivarRetencion(p);
                 publicador.prestamoPagado(p, debeAlAval);
             }
             return p.estaPagado();
         });
+    }
+
+    /**
+     * CU-06: billetera deja de apartar para este préstamo. Si no responde, no se deshace el cobro: lo que billetera
+     * aparte después lo devuelve {@code aplicarRetencion}, que ya no encuentra préstamo activo.
+     */
+    private void desactivarRetencion(Prestamo p) {
+        if (billetera.desactivarRetencion(p.getUsuarioId(), p.getId()) instanceof Result.Err<Void, ErrorCredito> err) {
+            log.warn("No se pudo desactivar la retención del préstamo {}: {}", p.getId(), err.error().mensaje());
+        }
     }
 
     /** Libera al aval (RN-32) y dice si el deudor aún le debe lo que pagó (RN-33). */

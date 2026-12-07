@@ -2,7 +2,6 @@ package com.projects.kapikua_api.administracion;
 
 import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.DatosDePrueba;
-import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.AvalService;
 import com.projects.kapikua_api.credito.service.OriginacionService;
@@ -21,7 +20,6 @@ import org.springframework.test.context.DynamicPropertySource;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,7 +32,6 @@ class ReportesIntegracionTest {
     }
 
     @Autowired UsuariosDePrueba usuarios;
-    @Autowired EnvioService enviar;
     @Autowired OriginacionService originacion;
     @Autowired AvalService avales;
     @Autowired AceptacionService aceptar;
@@ -71,48 +68,6 @@ class ReportesIntegracionTest {
     }
 
     @Test
-    void elReporteDeClientesEnmascaraElDniYFiltraPorEstadoDeBilletera() {
-        var ana = datos.cliente('0');
-        var r = reportes.clientes(mes, null);
-        assertThat(r.vacio()).isFalse();
-        assertThat(r.filas()).allSatisfy(f -> assertThat(f.dni()).matches("\\*{4}\\d{4}"));
-        var fila = r.filas().stream().filter(f -> f.dni().equals(enmascarado(ana))).findFirst().orElseThrow();
-        assertThat(fila.celular()).contains("***").doesNotContain(ana.celular());
-        assertThat(fila.estadoBilletera()).isEqualTo("ACTIVA");
-        assertThat(r.indicadores()).extracting(ReportesConsulta.Indicador::etiqueta).contains("Clientes registrados");
-        assertThat(r.graficos()).hasSize(2);
-        assertThat(r.graficos().getFirst().barras()).hasSize(mes.desde().lengthOfMonth());
-
-        jdbc.update("update billetera.billetera set estado = 'BLOQUEADA', motivo_bloqueo = 'prueba', version = version + 1 where usuario_id = ?",
-                ana.id().valor());
-        assertThat(reportes.clientes(mes, "BLOQUEADA").filas()).extracting(ReportesConsulta.FilaCliente::dni).contains(enmascarado(ana));
-        assertThat(reportes.clientes(mes, "ACTIVA").filas()).extracting(ReportesConsulta.FilaCliente::dni).doesNotContain(enmascarado(ana));
-    }
-
-    @Test
-    void elReporteDeTransaccionesMuestraOrigenYDestinoEnmascarados() {
-        var ana = datos.cliente('0');
-        var luis = datos.cliente('1');
-        datos.fondear(ana.id(), "200");
-        assertThat(enviar.pagarNegocio(ana.id(), luis.celular(), Dinero.de("50"), UUID.randomUUID().toString()).esOk()).isTrue();
-
-        var pagos = reportes.transacciones(mes, "PAGO_NEGOCIO");
-        assertThat(pagos.filas()).allSatisfy(f -> assertThat(f.tipo()).isEqualTo("PAGO_NEGOCIO"));
-        assertThat(pagos.filas()).anySatisfy(f -> {
-            assertThat(f.origen()).isEqualTo("DNI " + enmascarado(ana));
-            assertThat(f.destino()).isEqualTo("DNI " + enmascarado(luis));
-            assertThat(f.monto()).isEqualTo(Dinero.de("50"));
-        });
-        var unaFila = reportes.transacciones(mes, null, 1);
-        assertThat(unaFila.filas()).hasSize(1);
-        assertThat(unaFila.truncado()).isTrue();
-        assertThat(unaFila.indicadores()).isEqualTo(reportes.transacciones(mes, null).indicadores());
-        assertThat(pagos.filas()).allSatisfy(f -> assertThat(f.fecha().getOffset()).isEqualTo(java.time.ZoneOffset.ofHours(-5)));
-        assertThat(reportes.clientes(mes, null).filas())
-                .allSatisfy(f -> assertThat(f.registro().getOffset()).isEqualTo(java.time.ZoneOffset.ofHours(-5)));
-    }
-
-    @Test
     void losReportesDeCreditosYCobranzaMuestranElPrestamoYSusCuotas() {
         var ana = datos.cliente('0');
         var id = prestamo(ana);
@@ -139,7 +94,7 @@ class ReportesIntegracionTest {
     @Test
     void sinDatosElReporteQuedaVacioYUnaFechaInvalidaUsaElMesEnCurso() {
         var futuro = Periodo.de(LocalDate.now(clock).plusYears(5).toString(), null, LocalDate.now(clock));
-        assertThat(reportes.transacciones(futuro, null).vacio()).isTrue();
+        assertThat(reportes.creditos(futuro, null).vacio()).isTrue();
         assertThat(reportes.cobranza(futuro, null).vacio()).isTrue();
 
         var invalido = Periodo.de(null, "2026-13", LocalDate.now(clock));

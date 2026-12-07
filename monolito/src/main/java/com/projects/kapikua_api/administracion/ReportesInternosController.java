@@ -11,8 +11,8 @@ import java.time.LocalDate;
 
 /**
  * Datos de los reportes del Administrador para cumplimiento-service ({@code GET /internal/reportes/{tipo}}). Mientras
- * clientes, billetera, evaluación y créditos sigan en el monolito, estas consultas viven aquí; al salir cada contexto,
- * su endpoint se va con él. La conciliación devuelve las recargas y retiros sin resultado: lo calcula cumplimiento.
+ * créditos siga en el monolito, sus reportes (créditos y cobranza) viven aquí; los de clientes, transacciones y
+ * conciliación los entrega billetera-service.
  */
 @RestController
 class ReportesInternosController {
@@ -31,11 +31,8 @@ class ReportesInternosController {
         // El día se reconoce porque el período dura exactamente un día (un mes nunca dura uno).
         var periodo = new Periodo(desde, hasta, desde.plusDays(1).equals(hasta), null, null);
         return switch (tipo) {
-            case "clientes" -> ResponseEntity.ok(consulta.clientes(periodo, estado, limite));
-            case "transacciones" -> ResponseEntity.ok(consulta.transacciones(periodo, estado, limite));
             case "creditos" -> ResponseEntity.ok(consulta.creditos(periodo, estado, limite));
             case "cobranza" -> ResponseEntity.ok(consulta.cobranza(periodo, estado, limite));
-            case "conciliacion" -> ResponseEntity.ok(consulta.operacionesExternas(periodo));
             default -> ResponseEntity.notFound().build();
         };
     }

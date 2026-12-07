@@ -1,6 +1,6 @@
 #!/bin/bash
 # Idempotencia de los consumidores (fase 2): tabla evento_procesado en la base de cada servicio y, mientras
-# billetera siga en el monolito (consume UsuarioRegistrado), en kapikua_monolito.
+# créditos siga en el monolito (consume CobroRecibido), en kapikua_monolito.
 set -e
 for ctx in identidad billetera evaluacion credito cumplimiento monolito; do
   psql -v ON_ERROR_STOP=1 --username "kapikua_${ctx}" --dbname "kapikua_${ctx}" \

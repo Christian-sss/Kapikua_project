@@ -118,6 +118,7 @@ public class AceptacionService {
             var abono = billetera.acreditarDesembolso(usuarioId, monto, "DES-" + codigoCredito,
                     "Desembolso del crédito " + codigoCredito);
             if (abono instanceof Result.Err<Long, ErrorCredito> err) return Result.<Long, ErrorCredito>err(err.error());
+            configurarRetencion(usuarioId, porcentaje, prestamo.getId());
             publicador.desembolsado(prestamo);
             return Result.<Long, ErrorCredito>ok(prestamo.getId());
         });
@@ -126,6 +127,16 @@ public class AceptacionService {
                     codigoCredito, err.error().codigo());
         }
         return resultado;
+    }
+
+    /**
+     * CU-06: billetera apartará el porcentaje autorizado de cada cobro, en la misma transacción del cobro. Si no
+     * responde, el desembolso sigue: aplicarRetencion aparta lo que falte al recibir cada {@code CobroRecibido}.
+     */
+    private void configurarRetencion(UsuarioId usuarioId, int porcentaje, Long prestamoId) {
+        if (billetera.configurarRetencion(usuarioId, porcentaje, prestamoId) instanceof Result.Err<Void, ErrorCredito> err) {
+            log.warn("No se pudo configurar la retención del préstamo {}: {}", prestamoId, err.error().mensaje());
+        }
     }
 
     private record Preparada(

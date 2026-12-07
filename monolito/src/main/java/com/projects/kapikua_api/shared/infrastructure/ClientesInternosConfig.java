@@ -33,6 +33,14 @@ class ClientesInternosConfig {
         return new ParametrosCliente(clienteCumplimiento, clock);
     }
 
+    /** Billetera (desembolso, cargos, apartados, reembolso al aval y retención): billetera-service. */
+    @Bean
+    @Qualifier("billetera")
+    ClienteInterno clienteBilletera(@Value("${kapikua.billetera.url}") String url,
+                                    @Value("${kapikua.interno.token}") String token) {
+        return new ClienteInterno(url, token);
+    }
+
     /** Evaluación crediticia (nivel, evaluación de solicitudes y de avales): evaluacion-service. */
     @Bean
     @Qualifier("evaluacion")

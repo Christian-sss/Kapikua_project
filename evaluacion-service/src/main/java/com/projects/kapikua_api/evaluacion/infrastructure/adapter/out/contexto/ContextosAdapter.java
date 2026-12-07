@@ -18,7 +18,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 /**
- * Los cobros del cliente los entrega billetera (hoy en el monolito) por
+ * Los cobros del cliente los entrega billetera-service por
  * {@code GET /internal/billeteras/usuarios/{id}/cobros}. 404: el usuario no tiene billetera. Cualquier otra falla sube
  * como excepción: sin los cobros no se puede evaluar (antes subía una falla de base de datos).
  */
@@ -29,7 +29,7 @@ class CobrosClienteAdapter implements CobrosCliente {
 
     private final ClienteInterno billetera;
 
-    CobrosClienteAdapter(@Qualifier("monolito") ClienteInterno billetera) {
+    CobrosClienteAdapter(@Qualifier("billetera") ClienteInterno billetera) {
         this.billetera = billetera;
     }
 

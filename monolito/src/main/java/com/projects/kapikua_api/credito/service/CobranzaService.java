@@ -55,11 +55,16 @@ public class CobranzaService {
     /**
      * Retención sobre un cobro recibido, en este orden: la cuota de la semana del propio préstamo (RN-22); después,
      * el reembolso al aval si el deudor le debe (RN-33); y si no, la retención como aval de otro deudor (RN-25).
+     * <p>
+     * {@code yaApartado} es lo que billetera apartó en la transacción del cobro con la retención activa (CU-06). Aquí se
+     * ajusta a lo que la cuota necesita: el sobrante se libera y, si faltara (por ejemplo, sin retención configurada),
+     * se aparta la diferencia. Ambas llamadas llevan una referencia de la venta, así que un reintento no las repite.
      */
     public void aplicarRetencion(
             UsuarioId usuarioId,
             Long transaccionVentaId,
-            Dinero cobro
+            Dinero cobro,
+            Dinero yaApartado
     ) {
         if (prestamos.ventaYaRetenida(transaccionVentaId))
             return;
@@ -71,7 +76,7 @@ public class CobranzaService {
         if (propio.isPresent()) {
             var p = propio.get();
             var monto = p.montoARetener(cobro);
-            var apartado = monto.esCero() ? Dinero.CERO : billetera.apartar(usuarioId, monto);
+            var apartado = ajustarApartado(usuarioId, transaccionVentaId, monto, yaApartado);
             if (!apartado.esCero()) {
                 var retencion = p.registrarRetencion(transaccionVentaId, apartado, ahora);
                 if (retencion instanceof Result.Err<Dinero, ErrorCredito> err) {
@@ -80,6 +85,8 @@ public class CobranzaService {
                 prestamos.guardar(p);
                 return;
             }
+        } else {
+            liberar(usuarioId, yaApartado, transaccionVentaId);
         }
 
         if (reembolsarAlAval(usuarioId, transaccionVentaId, cobro, ahora)) return;
@@ -120,11 +127,36 @@ public class CobranzaService {
                             LocalDate.now(clock),
                             ahora
                     ))
-                    .flatMap(sobrante -> cierre.cerrar(p, sobrante));
+                    .flatMap(sobrante -> cierre.cerrar(p, sobrante, "LIB-AVAL-" + transaccionVentaId + "-" + prestamoId));
             if (resultado instanceof Result.Err<Boolean, ErrorCredito> err) {
                 throw new IllegalStateException(err.error().mensaje());
             }
             return;
+        }
+    }
+
+    /**
+     * Deja apartado para la cuota lo que pide {@code monto}: libera lo que billetera apartó de más o aparta lo que
+     * falta (hasta el saldo disponible, como antes). Devuelve lo que queda apartado por esta venta.
+     */
+    private Dinero ajustarApartado(UsuarioId usuarioId, Long transaccionVentaId, Dinero monto, Dinero yaApartado) {
+        if (yaApartado.mayorQue(monto)) {
+            liberar(usuarioId, yaApartado.restar(monto), transaccionVentaId);
+            return monto;
+        }
+        if (monto.mayorQue(yaApartado)) {
+            return yaApartado.sumar(billetera.apartar(usuarioId, monto.restar(yaApartado), "RET-APA-" + transaccionVentaId));
+        }
+        return yaApartado;
+    }
+
+    /** Devuelve al saldo disponible lo que billetera apartó de una venta y no le toca a la cuota. */
+    private void liberar(UsuarioId usuarioId, Dinero monto, Long transaccionVentaId) {
+        if (monto.esCero()) return;
+        if (billetera.liberarApartado(usuarioId, monto, "RET-LIB-" + transaccionVentaId)
+                instanceof Result.Err<Void, ErrorCredito> err) {
+            throw new IllegalStateException("No se pudo liberar lo apartado de la venta " + transaccionVentaId + ": "
+                    + err.error().mensaje());
         }
     }
 
@@ -291,7 +323,7 @@ public class CobranzaService {
             escalamiento = oferta.escalarAval(dias, reglas.diasAvisoAval(), reglas.diasActivacionAval(), ahora);
             if (escalamiento != Oferta.Escalamiento.NINGUNO) ofertas.guardar(oferta);
         }
-        return switch (cierre.cerrar(p, sobrante)) {
+        return switch (cierre.cerrar(p, sobrante, "LIB-COBRO-" + p.getId() + "-" + hoy)) {
             case Result.Err<Boolean, ErrorCredito>(var error) -> Result.err(error);
             case Result.Ok<Boolean, ErrorCredito>(var pagado) -> {
                 if (dias > 0) publicador.atrasoDetectado(p, dias);

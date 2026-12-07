@@ -1,23 +1,19 @@
 package com.projects.kapikua_api;
 
-import com.projects.kapikua_api.billetera.application.port.in.AbrirBilleteraUseCase;
-import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 /**
- * Registra un cliente como lo deja identidad-service (usuario con sus términos aceptados) y abre su billetera como lo
- * haría el consumidor de {@code UsuarioRegistrado}.
+ * Registra un cliente como lo deja identidad-service (usuario con sus términos aceptados) y su billetera ACTIVA como la
+ * abre billetera-service al recibir {@code UsuarioRegistrado} (en la tabla que deja el script base en la base de prueba).
  */
 @Component
 public class UsuariosDePrueba {
     private final JdbcClient jdbc;
-    private final AbrirBilleteraUseCase abrirBilletera;
 
-    UsuariosDePrueba(JdbcClient jdbc, AbrirBilleteraUseCase abrirBilletera) {
+    UsuariosDePrueba(JdbcClient jdbc) {
         this.jdbc = jdbc;
-        this.abrirBilletera = abrirBilletera;
     }
 
     public UsuarioId registrar(String dni, String correo, String celular, String negocio) {
@@ -30,10 +26,8 @@ public class UsuariosDePrueba {
                 .query(Long.class).single();
         jdbc.sql("insert into identidad.consentimiento (usuario_id, tipo, version_texto) values (:u, 'TERMINOS_SERVICIO', 'v1')")
                 .param("u", id).update();
-        var usuarioId = new UsuarioId(id);
-        if (abrirBilletera.abrir(usuarioId, celular, negocio) instanceof Result.Err<Long, ?> err) {
-            throw new IllegalStateException("No se pudo abrir la billetera: " + err.error());
-        }
-        return usuarioId;
+        jdbc.sql("insert into billetera.billetera (usuario_id, numero_celular, nombre_negocio) values (:u, :c, :n)")
+                .param("u", id).param("c", celular).param("n", negocio).update();
+        return new UsuarioId(id);
     }
 }

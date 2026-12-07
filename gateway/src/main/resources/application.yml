@@ -25,7 +25,13 @@ spring:
               uri: ${KAPIKUA_CUMPLIMIENTO_URL:http://localhost:8085}
               predicates:
                 - Path=/admin/**,/reclamos/**
-            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 6 y 7).
+            # Fase 6: billetera-service atiende la billetera (incluidos transferir, pagar y el SSE /billetera/eventos),
+            # los simuladores del banco y de la red de recaudación y las notificaciones de los proveedores.
+            - id: billetera
+              uri: ${KAPIKUA_BILLETERA_URL:http://localhost:8082}
+              predicates:
+                - Path=/billetera,/billetera/**,/simulador/**,/notificaciones/**
+            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fase 7).
             - id: monolito
               uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
               predicates:

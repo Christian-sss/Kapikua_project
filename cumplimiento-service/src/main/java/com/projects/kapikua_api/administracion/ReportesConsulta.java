@@ -23,10 +23,10 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Reportes del Administrador. Ya no hacen SQL entre esquemas: los datos de clientes, transacciones, créditos y cobranza
- * los entrega el monolito ({@code GET /internal/reportes/{tipo}}) y el de conciliación une las recargas y retiros que
- * entrega billetera con las alertas de conciliación de la base de este servicio. Cuando cada contexto salga del
- * monolito, cada uno expondrá su propio {@code /internal/reportes/...} y este servicio los juntará.
+ * Reportes del Administrador. Ya no hacen SQL entre esquemas: cada servicio entrega los datos de sus tablas en
+ * {@code GET /internal/reportes/{tipo}}. Clientes y transacciones los da billetera-service; créditos y cobranza, el
+ * monolito (mientras créditos siga en él). El de conciliación une las recargas y retiros que entrega billetera con las
+ * alertas de conciliación de la base de este servicio.
  */
 @Service
 public class ReportesConsulta {
@@ -59,11 +59,14 @@ public class ReportesConsulta {
     record OperacionExterna(String operacion, Long id, OffsetDateTime fecha, String dni, Dinero monto, String referencia,
                             String referenciaExterna, String estado, boolean abierta, String prefijo) {}
 
+    private final ClienteInterno billetera;
     private final ClienteInterno monolito;
     private final AlertaRepository alertas;
     private final Clock clock;
 
-    public ReportesConsulta(@Qualifier("monolitoLento") ClienteInterno monolito, AlertaRepository alertas, Clock clock) {
+    public ReportesConsulta(@Qualifier("billeteraLento") ClienteInterno billetera,
+                            @Qualifier("monolitoLento") ClienteInterno monolito, AlertaRepository alertas, Clock clock) {
+        this.billetera = billetera;
         this.monolito = monolito;
         this.alertas = alertas;
         this.clock = clock;
@@ -74,7 +77,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCliente> clientes(Periodo p, String estado, int limite) {
-        return remoto("clientes", p, estado, limite, new ParameterizedTypeReference<>() {});
+        return remoto(billetera, "clientes", p, estado, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaTransaccion> transacciones(Periodo p, String tipo) {
@@ -82,7 +85,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaTransaccion> transacciones(Periodo p, String tipo, int limite) {
-        return remoto("transacciones", p, tipo, limite, new ParameterizedTypeReference<>() {});
+        return remoto(billetera, "transacciones", p, tipo, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaCredito> creditos(Periodo p, String estado) {
@@ -90,7 +93,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCredito> creditos(Periodo p, String estado, int limite) {
-        return remoto("creditos", p, estado, limite, new ParameterizedTypeReference<>() {});
+        return remoto(monolito, "creditos", p, estado, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaCuota> cobranza(Periodo p, String estado) {
@@ -98,7 +101,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCuota> cobranza(Periodo p, String estado, int limite) {
-        return remoto("cobranza", p, estado, limite, new ParameterizedTypeReference<>() {});
+        return remoto(monolito, "cobranza", p, estado, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaConciliacion> conciliacion(Periodo p, String resultado) {
@@ -135,18 +138,18 @@ public class ReportesConsulta {
         return new Reporte<>(truncado ? filas.subList(0, limite) : filas, truncado, indicadores, graficos);
     }
 
-    private <T> Reporte<T> remoto(String tipo, Periodo p, String estado, int limite,
+    private <T> Reporte<T> remoto(ClienteInterno servicio, String tipo, Periodo p, String estado, int limite,
                                   ParameterizedTypeReference<Reporte<T>> forma) {
         var uri = "/internal/reportes/{tipo}?desde={desde}&hasta={hasta}&limite={limite}"
                 + (estado == null ? "" : "&estado={estado}");
         var resultado = estado == null
-                ? monolito.get(uri, forma, tipo, p.desde(), p.hasta(), limite)
-                : monolito.get(uri, forma, tipo, p.desde(), p.hasta(), limite, estado);
+                ? servicio.get(uri, forma, tipo, p.desde(), p.hasta(), limite)
+                : servicio.get(uri, forma, tipo, p.desde(), p.hasta(), limite, estado);
         return requerir(resultado);
     }
 
     private List<OperacionExterna> operacionesExternas(Periodo p) {
-        return requerir(monolito.get("/internal/reportes/conciliacion?desde={desde}&hasta={hasta}",
+        return requerir(billetera.get("/internal/reportes/conciliacion?desde={desde}&hasta={hasta}",
                 new ParameterizedTypeReference<List<OperacionExterna>>() {}, p.desde(), p.hasta()));
     }
 

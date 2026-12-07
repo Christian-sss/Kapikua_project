@@ -14,15 +14,15 @@ import org.springframework.stereotype.Component;
 class CelularDisponibleAdapter implements CelularDisponible {
     record Registrado(boolean registrado) {}
 
-    private final ClienteInterno monolito;
+    private final ClienteInterno billetera;
 
-    CelularDisponibleAdapter(@Qualifier("monolito") ClienteInterno monolito) {
-        this.monolito = monolito;
+    CelularDisponibleAdapter(@Qualifier("billetera") ClienteInterno billetera) {
+        this.billetera = billetera;
     }
 
     @Override
     public boolean estaLibre(String celular) {
-        return switch (monolito.get("/internal/billeteras/celulares/{celular}", Registrado.class, celular)) {
+        return switch (billetera.get("/internal/billeteras/celulares/{celular}", Registrado.class, celular)) {
             case Result.Ok<Registrado, ErrorInterno> ok -> !ok.valor().registrado();
             case Result.Err<Registrado, ErrorInterno> err -> throw new IllegalStateException(
                     "No se pudo consultar el celular en billetera (" + err.error().tipo() + ", " + err.error().estado() + ")");

@@ -1,6 +1,5 @@
 package com.projects.kapikua_api;
 
-import com.projects.kapikua_api.administracion.NivelesClientes;
 import com.projects.kapikua_api.credito.client.EvaluacionCrediticia;
 import com.projects.kapikua_api.credito.dto.CondicionesSugeridas;
 import com.projects.kapikua_api.credito.dto.Destino;
@@ -28,7 +27,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.stream.Collectors;
 
 /**
  * En producción la evaluación crediticia vive en evaluacion-service y créditos le habla por REST. Las pruebas de
@@ -45,16 +43,6 @@ class EvaluacionDePruebaConfig {
     @Primary
     EvaluacionCrediticia evaluacionDePrueba(JdbcClient jdbc, ParametrosCliente parametros, Clock clock) {
         return new EvaluacionDePrueba(jdbc, parametros, clock);
-    }
-
-    @Bean
-    @Primary
-    NivelesClientes nivelesDePrueba(JdbcClient jdbc) {
-        return usuarioIds -> usuarioIds.isEmpty() ? Map.of() : jdbc
-                .sql("select usuario_id, nivel from evaluacion.historial_crediticio where usuario_id in (:ids)")
-                .param("ids", usuarioIds)
-                .query((rs, n) -> Map.entry(rs.getLong("usuario_id"), rs.getInt("nivel"))).list().stream()
-                .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
     }
 
     static class EvaluacionDePrueba implements EvaluacionCrediticia {

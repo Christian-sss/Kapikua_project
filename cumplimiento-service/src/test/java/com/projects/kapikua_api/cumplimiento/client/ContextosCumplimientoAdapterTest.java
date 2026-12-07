@@ -22,7 +22,7 @@ import static org.springframework.test.web.client.match.MockRestRequestMatchers.
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/** Las llamadas de cumplimiento al monolito: ruta, token interno y qué hace con 404, 409 y 5xx. */
+/** Las llamadas de cumplimiento a billetera-service: ruta, token interno y qué hace con 404, 409 y 5xx. */
 class ContextosCumplimientoAdapterTest {
     private MockRestServiceServer servidor;
     private ContextosCumplimientoAdapter adaptador;
@@ -31,13 +31,13 @@ class ContextosCumplimientoAdapterTest {
     void preparar() {
         var builder = RestClient.builder();
         servidor = MockRestServiceServer.bindTo(builder).build();
-        adaptador = new ContextosCumplimientoAdapter(new ClienteInterno(builder, "http://monolito", "secreto"),
+        adaptador = new ContextosCumplimientoAdapter(new ClienteInterno(builder, "http://billetera", "secreto"),
                 new ClienteIdentidad(new ClienteInterno(builder, "http://identidad", "secreto")));
     }
 
     @Test
     void elTitularSeLeeConElTokenInterno() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/7/titular"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/7/titular"))
                 .andExpect(header(ClienteInterno.CABECERA_TOKEN, "secreto"))
                 .andRespond(withSuccess("{\"usuarioId\":42}", MediaType.APPLICATION_JSON));
 
@@ -47,11 +47,11 @@ class ContextosCumplimientoAdapterTest {
 
     @Test
     void unaBilleteraInexistenteEsVacioPeroUnaFallaDelServidorSube() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/7/titular")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        servidor.expect(requestTo("http://billetera/internal/billeteras/7/titular")).andRespond(withStatus(HttpStatus.NOT_FOUND));
         assertThat(adaptador.titular(7L)).isEmpty();
 
         servidor.reset();
-        servidor.expect(requestTo("http://monolito/internal/billeteras/8/estado"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/8/estado"))
                 .andRespond(withStatus(HttpStatus.INTERNAL_SERVER_ERROR));
         assertThatThrownBy(() -> adaptador.billeteraBloqueada(8L)).isInstanceOf(IllegalStateException.class);
     }
@@ -69,21 +69,21 @@ class ContextosCumplimientoAdapterTest {
 
     @Test
     void bloquearEnviaElMotivoYDevuelveElRechazoSiLaBilleteraNoPuede() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/7/bloquear")).andExpect(method(HttpMethod.POST))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/7/bloquear")).andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.motivo").value("Escalada"))
                 .andRespond(withSuccess());
         assertThat(adaptador.bloquear(7L, "Escalada")).isEmpty();
 
         servidor.reset();
-        servidor.expect(requestTo("http://monolito/internal/billeteras/9/bloquear"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/9/bloquear"))
                 .andRespond(withStatus(HttpStatus.CONFLICT).contentType(MediaType.TEXT_PLAIN).body("No se puede"));
         assertThat(adaptador.bloquear(9L, "Escalada")).contains("No se puede");
     }
 
     @Test
     void laOperacionDeOtroUsuarioDa404YSeTomaComoFalso() {
-        servidor.expect(requestTo("http://monolito/internal/usuarios/1/transacciones/10")).andRespond(withStatus(HttpStatus.NO_CONTENT));
-        servidor.expect(requestTo("http://monolito/internal/usuarios/2/transacciones/10")).andRespond(withStatus(HttpStatus.NOT_FOUND));
+        servidor.expect(requestTo("http://billetera/internal/usuarios/1/transacciones/10")).andRespond(withStatus(HttpStatus.NO_CONTENT));
+        servidor.expect(requestTo("http://billetera/internal/usuarios/2/transacciones/10")).andRespond(withStatus(HttpStatus.NOT_FOUND));
 
         assertThat(adaptador.operacionDelUsuario(new UsuarioId(1L), 10L)).isTrue();
         assertThat(adaptador.operacionDelUsuario(new UsuarioId(2L), 10L)).isFalse();
@@ -93,7 +93,7 @@ class ContextosCumplimientoAdapterTest {
     void lasOperacionesSePidenPorRangoDeFechas() {
         var desde = OffsetDateTime.parse("2026-12-05T10:00:00-05:00");
         var hasta = desde.plusHours(24);
-        servidor.expect(requestTo(org.hamcrest.Matchers.startsWith("http://monolito/internal/billeteras/7/operaciones?desde=")))
+        servidor.expect(requestTo(org.hamcrest.Matchers.startsWith("http://billetera/internal/billeteras/7/operaciones?desde=")))
                 .andRespond(withSuccess("[{\"transaccionId\":3,\"tipo\":\"PAGO_NEGOCIO\",\"monto\":{\"valor\":120.50},\"fecha\":\"2026-12-05T12:00:00-05:00\"}]",
                         MediaType.APPLICATION_JSON));
 

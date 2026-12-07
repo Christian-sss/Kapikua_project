@@ -14,7 +14,7 @@ import java.time.Clock;
 
 /**
  * Comunicación interna de evaluación: clientes REST hacia identidad (datos y consentimientos), cumplimiento (parámetros
- * vigentes, con caché de 5 minutos) y el monolito (cobros de billetera).
+ * vigentes, con caché de 5 minutos) y billetera-service (cobros).
  */
 @Configuration
 class ClientesInternosConfig {
@@ -42,11 +42,11 @@ class ClientesInternosConfig {
         return new ParametrosCliente(clienteCumplimiento, clock);
     }
 
-    /** Billetera (cobros del cliente) sigue en el monolito. */
+    /** Cobros del cliente: billetera-service. */
     @Bean
-    @Qualifier("monolito")
-    ClienteInterno clienteMonolito(@Value("${kapikua.monolito.url}") String url,
-                                   @Value("${kapikua.interno.token}") String token) {
+    @Qualifier("billetera")
+    ClienteInterno clienteBilletera(@Value("${kapikua.billetera.url}") String url,
+                                    @Value("${kapikua.interno.token}") String token) {
         return new ClienteInterno(url, token);
     }
 

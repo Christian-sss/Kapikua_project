@@ -30,12 +30,12 @@ class CobrosClienteAdapterTest {
     void preparar() {
         var builder = RestClient.builder();
         servidor = MockRestServiceServer.bindTo(builder).build();
-        cobros = new CobrosClienteAdapter(new ClienteInterno(builder, "http://monolito", "secreto"));
+        cobros = new CobrosClienteAdapter(new ClienteInterno(builder, "http://billetera", "secreto"));
     }
 
     @Test
     void leeLosCobrosDelPeriodo() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/usuarios/5/cobros?fecha=2026-12-07&semanas=12"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/usuarios/5/cobros?fecha=2026-12-07&semanas=12"))
                 .andExpect(header(ClienteInterno.CABECERA_TOKEN, "secreto"))
                 .andRespond(withSuccess("""
                         {"semanas":12,"totalCobrado":18000.00,"semanasConCobros":12,"cantidadCobros":60,
@@ -53,14 +53,14 @@ class CobrosClienteAdapterTest {
 
     @Test
     void sinBilleteraNoHayCobros() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/usuarios/6/cobros?fecha=2026-12-07&semanas=12"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/usuarios/6/cobros?fecha=2026-12-07&semanas=12"))
                 .andRespond(withStatus(HttpStatus.NOT_FOUND));
         assertThat(cobros.delPeriodo(new UsuarioId(6L), FECHA, 12)).isEmpty();
     }
 
     @Test
     void siBilleteraNoRespondeNoSeEvaluaConDatosIncompletos() {
-        servidor.expect(requestTo("http://monolito/internal/billeteras/usuarios/7/cobros?fecha=2026-12-07&semanas=12"))
+        servidor.expect(requestTo("http://billetera/internal/billeteras/usuarios/7/cobros?fecha=2026-12-07&semanas=12"))
                 .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
         assertThatThrownBy(() -> cobros.delPeriodo(new UsuarioId(7L), FECHA, 12))
                 .isInstanceOf(IllegalStateException.class);

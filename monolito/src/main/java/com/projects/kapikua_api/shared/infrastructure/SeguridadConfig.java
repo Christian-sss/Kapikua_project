@@ -33,12 +33,10 @@ class SeguridadConfig {
                 .sessionManagement(AbstractHttpConfigurer::disable)
                 .securityContext(c -> c.securityContextRepository(new RequestAttributeSecurityContextRepository()))
                 .requestCache(RequestCacheConfigurer::disable)
-                // Las notificaciones de los proveedores no traen cookie ni token CSRF: se autentican con su firma (ADR-04).
                 .csrf(c -> c.csrfTokenRepository(new CookieCsrfTokenRepository())
-                        .ignoringRequestMatchers("/notificaciones/**", "/internal/**"))
+                        .ignoringRequestMatchers("/internal/**"))
                 .authorizeHttpRequests(c -> c
                         .requestMatchers("/css/**", "/js/**", "/error").permitAll()
-                        .requestMatchers("/notificaciones/**").permitAll()
                         // Rutas entre servicios: las protege InternalTokenFilter (X-Internal-Token), no la sesión.
                         .requestMatchers("/internal/**").permitAll()
                         .anyRequest().authenticated())

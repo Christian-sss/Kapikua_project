@@ -1,8 +1,9 @@
 package com.projects.kapikua_api.credito;
 
+import com.projects.kapikua_api.BilleteraDePrueba;
 import com.projects.kapikua_api.UsuariosDePrueba;
+import com.projects.kapikua_api.VentasDePrueba;
 import com.projects.kapikua_api.DatosDePrueba;
-import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.CobranzaService;
 import com.projects.kapikua_api.credito.service.ConsultaCreditoService;
@@ -47,7 +48,8 @@ class CobranzaIntegracionTest {
     @Autowired ConsultaCreditoService consultar;
     @Autowired CobranzaService cobranza;
     @Autowired PagosService pagos;
-    @Autowired EnvioService enviar;
+    @Autowired VentasDePrueba ventas;
+    @Autowired BilleteraDePrueba billetera;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
     DatosDePrueba datos;
@@ -76,10 +78,11 @@ class CobranzaIntegracionTest {
         return new Escenario(ana, luis, ok(aceptar.aceptar(ana.id(), r.ofertaId(), hoja.codigoMostrado(), "x", true)));
     }
 
-    private void leCompran(DatosDePrueba.Cliente destino, String monto) {
+    /** Un pago a negocio: billetera aparta la retención activa y créditos procesa el CobroRecibido (CU-06). */
+    private BilleteraDePrueba.Venta leCompran(DatosDePrueba.Cliente destino, String monto) {
         var comprador = datos.cliente('1');
         datos.fondear(comprador.id(), "3000");
-        assertThat(enviar.pagarNegocio(comprador.id(), destino.celular(), Dinero.de(monto), UUID.randomUUID().toString()).esOk()).isTrue();
+        return ventas.vender(comprador.id(), destino.id(), Dinero.de(monto));
     }
 
     private DetallePrestamo prestamo(UsuarioId u) {
@@ -121,6 +124,33 @@ class CobranzaIntegracionTest {
         assertThat(jdbc.queryForObject("""
                 select count(*) from credito.retencion r join credito.cuota c on c.id = r.cuota_id
                 where c.prestamo_id = ? and r.origen = 'DEUDOR'""", Integer.class, e.prestamoId())).isEqualTo(1);
+    }
+
+    @Test
+    void alDesembolsarSeConfiguraLaRetencionYBilleteraApartaEnElCobro() {
+        var e = prestamoConAval();
+        assertThat(billetera.porcentajeRetenido(e.ana().id())).isPresent();
+        var venta = leCompran(e.ana(), "500");
+        assertThat(venta.apartado()).isEqualTo(Dinero.de("25"));
+        assertThat(apartado(e.ana().id())).isEqualByComparingTo("25.00");
+    }
+
+    @Test
+    void sinRetencionConfiguradaCreditoApartaLaDiferenciaYLoQueSobraSeLibera() {
+        var e = prestamoConAval();
+        // Como si billetera no hubiera recibido la configuración: créditos aparta lo que la cuota pide.
+        billetera.desactivarRetencion(e.ana().id(), e.prestamoId());
+        assertThat(leCompran(e.ana(), "500").apartado()).isEqualTo(Dinero.CERO);
+        assertThat(apartado(e.ana().id())).isEqualByComparingTo("25.00");
+        assertThat(prestamo(e.ana().id()).cuotas().getFirst().getMontoApartado()).isEqualTo(Dinero.de("25"));
+
+        // Una venta grande: billetera aparta el porcentaje entero, la cuota pide solo lo que le falta y el resto vuelve.
+        billetera.configurarRetencion(e.ana().id(), 5, e.prestamoId());
+        var falta = prestamo(e.ana().id()).cuotas().getFirst().faltaPorApartar();
+        assertThat(falta.menorQue(Dinero.de("145"))).isTrue();
+        var venta = leCompran(e.ana(), "2900");
+        assertThat(venta.apartado()).isEqualTo(Dinero.de("145"));
+        assertThat(apartado(e.ana().id())).isEqualByComparingTo(Dinero.de("25").sumar(falta).valor());
     }
 
     @Test
@@ -219,6 +249,7 @@ class CobranzaIntegracionTest {
                 .isEqualTo("LIBERADO");
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");
         assertThat(consultar.panel(e.luis().id()).garantias()).isEmpty();
+        assertThat(billetera.porcentajeRetenido(e.ana().id())).isEmpty();
     }
 
     @Test
@@ -242,6 +273,7 @@ class CobranzaIntegracionTest {
 
         assertThat(ok(pagos.revocarCargo(e.ana().id()))).isEqualTo(Dinero.de("25"));
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");
+        assertThat(billetera.porcentajeRetenido(e.ana().id())).isEmpty();
         leCompran(e.ana(), "500");
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");
 

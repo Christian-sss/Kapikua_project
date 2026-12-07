@@ -48,10 +48,12 @@ class CierreCobranzaTest {
         var oferta = mock(Oferta.class);
         when(ofertas.porId(7L)).thenReturn(Optional.of(oferta));
         when(oferta.deudaConAval()).thenReturn(Dinero.CERO);
+        when(billetera.desactivarRetencion(ANA, 1L)).thenReturn(Result.ok());
 
-        assertThat(ok(cierre.cerrar(p, Dinero.CERO))).isTrue();
+        assertThat(ok(cierre.cerrar(p, Dinero.CERO, "LIB-1"))).isTrue();
 
         verify(prestamos).guardar(p);
+        verify(billetera).desactivarRetencion(ANA, 1L);
         verify(oferta).liberarAval(AHORA);
         verify(ofertas).guardar(oferta);
         assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(
@@ -65,11 +67,27 @@ class CierreCobranzaTest {
         var c1 = p.getCuotas().getFirst();
         ok(p.aplicarPago(List.of(c1), c1.pendiente(), false, 900L, Origen.DEUDOR, false, DESEMBOLSO, AHORA));
 
-        assertThat(ok(cierre.cerrar(p, Dinero.CERO))).isFalse();
+        assertThat(ok(cierre.cerrar(p, Dinero.CERO, "LIB-1"))).isFalse();
 
         verify(prestamos).guardar(p);
-        verifyNoInteractions(ofertas);
+        verifyNoInteractions(ofertas, billetera);
         assertThat(publicados).usingRecursiveFieldByFieldElementComparatorIgnoringFields("idEvento", "fecha").containsExactly(new EventosCredito.PagoRegistrado(ANA, 1L, "EFA-C-1", c1.total()));
+    }
+
+    @Test
+    void siBilleteraNoDesactivaLaRetencionElCobroIgualSeCierra() {
+        var p = prestamo(1L);
+        ok(p.aplicarAnticipado(p.montoAnticipadoTotal(), ModalidadPago.TOTAL, Dinero.CERO, 901L, AHORA));
+        var oferta = mock(Oferta.class);
+        when(ofertas.porId(7L)).thenReturn(Optional.of(oferta));
+        when(oferta.deudaConAval()).thenReturn(Dinero.CERO);
+        when(billetera.desactivarRetencion(ANA, 1L))
+                .thenReturn(Result.err(new ErrorCredito.OperacionBilleteraNoPermitida("sin respuesta")));
+
+        assertThat(ok(cierre.cerrar(p, Dinero.CERO, "LIB-1"))).isTrue();
+
+        verify(prestamos).guardar(p);
+        assertThat(publicados).hasSize(2);
     }
 
     @Test
@@ -77,10 +95,10 @@ class CierreCobranzaTest {
         var p = prestamo(1L);
         var c1 = p.getCuotas().getFirst();
         ok(p.aplicarPago(List.of(c1), c1.pendiente(), false, 900L, Origen.DEUDOR, false, DESEMBOLSO, AHORA));
-        when(billetera.liberarApartado(ANA, Dinero.de("5")))
+        when(billetera.liberarApartado(ANA, Dinero.de("5"), "LIB-REF"))
                 .thenReturn(Result.err(new ErrorCredito.OperacionBilleteraNoPermitida("bloqueada")));
 
-        assertThat(cierre.cerrar(p, Dinero.de("5")).esOk()).isFalse();
+        assertThat(cierre.cerrar(p, Dinero.de("5"), "LIB-REF").esOk()).isFalse();
 
         verifyNoInteractions(prestamos, ofertas);
         assertThat(publicados).isEmpty();

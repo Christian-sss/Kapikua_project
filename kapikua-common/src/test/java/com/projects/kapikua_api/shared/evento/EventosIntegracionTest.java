@@ -26,7 +26,7 @@ class EventosIntegracionTest {
         var ahora = OffsetDateTime.now();
         List<EventoIntegracion> eventos = List.of(
                 new UsuarioRegistrado(u, "999", "Bodega"),
-                new CobroRecibido(u, 1L, 2L, Dinero.de("10")),
+                new CobroRecibido(u, 1L, 2L, Dinero.de("10"), Dinero.de("1")),
                 new TransaccionRegistrada(1L, "TRANSFERENCIA", Dinero.de("5"), 1L, 2L, ahora),
                 new DiferenciaConciliacion(1L, "REF", "detalle", ahora),
                 new OperacionExternaActualizada(1L),

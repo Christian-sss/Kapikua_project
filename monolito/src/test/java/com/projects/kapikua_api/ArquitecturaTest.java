@@ -25,68 +25,15 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 @AnalyzeClasses(packages = "com.projects.kapikua_api", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquitecturaTest {
     private static final String RAIZ = "com.projects.kapikua_api.";
-    private static final Set<String> CONTEXTOS = Set.of("identidad", "billetera", "credito", "cumplimiento", "administracion");
+    private static final Set<String> CONTEXTOS = Set.of("identidad", "credito", "cumplimiento", "administracion");
 
     /**
-     * Identidad, Cumplimiento y Créditos siguen una arquitectura n-tier (controller, service, repository,
-     * entity/model, client, dto, error...) en lugar de la hexagonal: las reglas sobre domain/application/infrastructure
-     * no les aplican. Billetera sigue la arquitectura hexagonal (Evaluación, también hexagonal, ya es otro servicio).
+     * Créditos sigue una arquitectura n-tier (controller, service, repository, entity/model, client, dto, error...).
+     * Las reglas hexagonales (domain/application/infrastructure) se fueron con Billetera y Evaluación a sus servicios.
      */
     private static final String IDENTIDAD = "..kapikua_api.identidad.";
     private static final String CUMPLIMIENTO = "..kapikua_api.cumplimiento.";
-    private static final String BILLETERA = "..kapikua_api.billetera.";
     private static final String CREDITO = "..kapikua_api.credito.";
-
-    @ArchTest
-    static final ArchRule capasHexagonales = layeredArchitecture()
-            .consideringOnlyDependenciesInLayers()
-            .layer("Dominio").definedBy("..kapikua_api.*.domain..")
-            .layer("Aplicacion").definedBy("..kapikua_api.*.application..")
-            .layer("Infraestructura").definedBy("..kapikua_api.*.infrastructure..")
-            .whereLayer("Infraestructura").mayNotBeAccessedByAnyLayer()
-            .whereLayer("Aplicacion").mayOnlyBeAccessedByLayers("Infraestructura")
-            .whereLayer("Dominio").mayOnlyBeAccessedByLayers("Aplicacion", "Infraestructura")
-            .because("el dominio no conoce casos de uso ni adaptadores, y la aplicación no conoce adaptadores");
-
-    @ArchTest
-    static final ArchRule dominioSinSpring = noClasses()
-            .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..")
-            .because("el dominio es Java puro y se prueba sin levantar Spring");
-
-    @ArchTest
-    static final ArchRule dominioSinPersistencia = noClasses()
-            .that().resideInAPackage("..domain..")
-            .should().dependOnClassesThat().resideInAnyPackage("jakarta.persistence..", "org.hibernate..", "java.sql..")
-            .because("la persistencia vive en los adaptadores de salida");
-
-    @ArchTest
-    static final ArchRule aplicacionSinDetallesTecnicos = noClasses()
-            .that().resideInAPackage("..application..")
-            .should().dependOnClassesThat().resideInAnyPackage(
-                    "org.springframework.web..", "org.springframework.jdbc..", "org.springframework.data..",
-                    "org.springframework.security..", "org.springframework.ui..",
-                    "jakarta.persistence..", "jakarta.servlet..", "org.hibernate..")
-            .because("los casos de uso solo hablan con puertos; HTTP, SQL y seguridad son adaptadores");
-
-    @ArchTest
-    static final ArchRule adaptadoresUsanPuertos = noClasses()
-            .that().resideInAPackage("..infrastructure..")
-            .should().dependOnClassesThat().resideInAPackage("..application.service..")
-            .because("los adaptadores entran por los puertos de entrada, no por la implementación del caso de uso");
-
-    @ArchTest
-    static final ArchRule dominioAislado = classes()
-            .that().resideInAPackage("..kapikua_api.*.domain..")
-            .should(soloDependerDe("su propio contexto o del kernel compartido", (origen, destino) -> false))
-            .because("el modelo de un contexto no se mezcla con el de otro");
-
-    @ArchTest
-    static final ArchRule aplicacionUsaPuertosDeOtros = classes()
-            .that().resideInAPackage("..kapikua_api.*.application..")
-            .should(soloDependerDe("su propio contexto, el kernel compartido o los puertos de entrada de otro contexto",
-                    (origen, destino) -> destino.getPackageName().contains(".application.port.in")))
-            .because("un contexto pide algo a otro solo por sus casos de uso");
 
     @ArchTest
     static final ArchRule eventosDeDominioNoSalenDelContexto = classes()
@@ -118,59 +65,32 @@ class ArquitecturaTest {
             .because("evaluación salió a su servicio: créditos le habla por REST interno (EvaluacionCliente) y con sus propios DTO");
 
     @ArchTest
+    static final ArchRule nadaDeBilleteraService = noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage("..kapikua_api.billetera..")
+            .because("billetera salió a su servicio: créditos le habla por REST interno (BilleteraCliente) y RabbitMQ");
+
+    @ArchTest
     static final ArchRule nadaDeCumplimientoService = noClasses()
             .should().dependOnClassesThat().resideInAnyPackage("..kapikua_api.cumplimiento..")
             .because("cumplimiento salió a su servicio: el monolito le habla por REST interno y RabbitMQ");
 
     @ArchTest
-    static final ArchRule sinCiclosEntreModelos = slices()
-            .matching("..kapikua_api.(*).domain..")
-            .should().beFreeOfCycles();
-
-    @ArchTest
-    static final ArchRule sinCiclosEntreCasosDeUso = slices()
-            .matching("..kapikua_api.(*).application..")
-            .should().beFreeOfCycles();
-
-    @ArchTest
-    static final ArchRule erroresDeDominio = classes()
-            .that().resideInAPackage("..domain.error..")
-            .should().beAssignableTo(ErrorDominio.class)
-            .because("los errores de negocio viajan en Result, no como excepciones");
-
-    @ArchTest
     static final ArchRule entidadesJpaEnPersistencia = classes()
             .that().areAnnotatedWith(Entity.class)
-            .should().resideInAnyPackage("..infrastructure.adapter.out.persistence..", IDENTIDAD + "entity..",
-                    CUMPLIMIENTO + "model..", CREDITO + "entity..");
+            .should().resideInAnyPackage(IDENTIDAD + "entity..", CUMPLIMIENTO + "model..", CREDITO + "entity..");
 
     @ArchTest
     static final ArchRule repositoriosEnPersistencia = classes()
             .that().areAnnotatedWith(Repository.class)
-            .should().resideInAnyPackage("..infrastructure.adapter.out.persistence..", "..kapikua_api.administracion..",
-                    CUMPLIMIENTO + "repository..", CREDITO + "repository..");
+            .should().resideInAnyPackage("..kapikua_api.administracion..", CUMPLIMIENTO + "repository..",
+                    CREDITO + "repository..");
 
     @ArchTest
     static final ArchRule controladoresEnWeb = classes()
             .that().areMetaAnnotatedWith(Controller.class)
-            .should().resideInAnyPackage("..infrastructure.adapter.in.web..", "..shared.infrastructure..",
+            .should().resideInAnyPackage("..shared.infrastructure..",
                     "..kapikua_api.administracion..", IDENTIDAD + "controller..", CUMPLIMIENTO + "controller..",
                     CREDITO + "controller..");
-
-    @ArchTest
-    static final ArchRule billeteraSoloPorSusPuertosDeEntrada = noClasses()
-            .that().resideOutsideOfPackage(BILLETERA + ".")
-            .should().dependOnClassesThat().resideInAnyPackage(
-                    BILLETERA + "application.service..", BILLETERA + "application.port.out..",
-                    BILLETERA + "domain.model..", BILLETERA + "domain.service..", BILLETERA + "infrastructure..")
-            .because("los demás contextos usan Billetera solo por sus puertos de entrada (y su ErrorBilletera)");
-
-    @ArchTest
-    static final ArchRule billeteraAislada = noClasses()
-            .that().resideInAPackage(BILLETERA + ".")
-            .and().resideOutsideOfPackage(BILLETERA + "infrastructure.adapter.out.contexto..")
-            .should().dependOnClassesThat().resideInAnyPackage(IDENTIDAD + ".", CUMPLIMIENTO + ".")
-            .because("Billetera ve Identidad y Cumplimiento solo desde sus adaptadores de salida");
 
     private static Optional<String> contexto(JavaClass clase) {
         var nombre = clase.getName();

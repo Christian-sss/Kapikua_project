@@ -10,8 +10,9 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 
 /**
- * Clientes REST hacia el monolito, que por ahora aloja billetera y los datos de los reportes
- * ({@code /internal/**}). {@code monolitoLento} es para los reportes y la conciliación manual, que tardan más que una
+ * Clientes REST hacia billetera-service (supervisión, bloqueo, conciliación y los datos de los reportes de clientes,
+ * transacciones y conciliación) y hacia el monolito, que por ahora aloja créditos (datos de los reportes de créditos y
+ * cobranza). Los clientes {@code ...Lento} son para los reportes y la conciliación manual, que tardan más que una
  * consulta corriente.
  */
 @Configuration
@@ -19,9 +20,15 @@ class ClientesInternosConfig {
     static final Duration ESPERA_LARGA = Duration.ofSeconds(60);
 
     @Bean
-    @Qualifier("monolito")
-    ClienteInterno monolito(@Value("${kapikua.monolito.url}") String url, @Value("${kapikua.interno.token}") String token) {
+    @Qualifier("billetera")
+    ClienteInterno billetera(@Value("${kapikua.billetera.url}") String url, @Value("${kapikua.interno.token}") String token) {
         return new ClienteInterno(url, token);
+    }
+
+    @Bean
+    @Qualifier("billeteraLento")
+    ClienteInterno billeteraLento(@Value("${kapikua.billetera.url}") String url, @Value("${kapikua.interno.token}") String token) {
+        return new ClienteInterno(url, token, ESPERA_LARGA);
     }
 
     /** Datos del usuario: identidad-service. */
