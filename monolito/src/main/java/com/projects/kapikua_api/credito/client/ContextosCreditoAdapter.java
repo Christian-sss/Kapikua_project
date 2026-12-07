@@ -13,10 +13,9 @@ import com.projects.kapikua_api.evaluacion.application.port.in.EvaluarSolicitudU
 import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
 import com.projects.kapikua_api.evaluacion.domain.model.Destino;
 import com.projects.kapikua_api.evaluacion.domain.model.SolicitudCredito;
-import com.projects.kapikua_api.identidad.dto.DatosIdentidad;
-import com.projects.kapikua_api.identidad.service.IdentidadService;
-import com.projects.kapikua_api.identidad.service.ConsentimientoService;
-import com.projects.kapikua_api.identidad.entity.TipoConsentimiento;
+import com.projects.kapikua_api.shared.identidad.DatosIdentidad;
+import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
+import com.projects.kapikua_api.shared.identidad.TipoConsentimiento;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -118,23 +117,21 @@ class OperacionesBilleteraAdapter implements OperacionesBilletera {
 
 @Component
 class ClientesCreditoAdapter implements ClientesCredito {
-    private final ConsentimientoService consentimientos;
-    private final IdentidadService identidad;
+    private final ClienteIdentidad identidad;
 
-    ClientesCreditoAdapter(ConsentimientoService consentimientos, IdentidadService identidad) {
-        this.consentimientos = consentimientos;
+    ClientesCreditoAdapter(ClienteIdentidad identidad) {
         this.identidad = identidad;
     }
 
     @Override
     public void otorgarConsentimientosDeSolicitud(UsuarioId usuarioId) {
-        consentimientos.otorgar(usuarioId, TipoConsentimiento.EVALUACION_CON_BILLETERA);
-        consentimientos.otorgar(usuarioId, TipoConsentimiento.ENVIO_DATOS_EFA);
+        identidad.otorgarConsentimiento(usuarioId, TipoConsentimiento.EVALUACION_CON_BILLETERA);
+        identidad.otorgarConsentimiento(usuarioId, TipoConsentimiento.ENVIO_DATOS_EFA);
     }
 
     @Override
     public void otorgarConsentimientoDeGarantia(UsuarioId avalId) {
-        consentimientos.otorgar(avalId, TipoConsentimiento.GARANTIA_AVAL);
+        identidad.otorgarConsentimiento(avalId, TipoConsentimiento.GARANTIA_AVAL);
     }
 
     @Override

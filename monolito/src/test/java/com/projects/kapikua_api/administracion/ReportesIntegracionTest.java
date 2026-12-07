@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.administracion;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.DatosDePrueba;
 import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
@@ -7,7 +8,6 @@ import com.projects.kapikua_api.credito.service.AvalService;
 import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.evaluacion.domain.model.Destino;
-import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,7 +33,7 @@ class ReportesIntegracionTest {
         registro.add("spring.datasource.url", () -> System.getenv("KAPIKUA_DB_PRUEBAS"));
     }
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired EnvioService enviar;
     @Autowired OriginacionService originacion;
     @Autowired AvalService avales;
@@ -46,7 +46,7 @@ class ReportesIntegracionTest {
 
     @BeforeEach
     void preparar() {
-        datos = new DatosDePrueba(registrar, jdbc, clock);
+        datos = new DatosDePrueba(usuarios, jdbc, clock);
         mes = Periodo.de(null, null, LocalDate.now(clock));
     }
 

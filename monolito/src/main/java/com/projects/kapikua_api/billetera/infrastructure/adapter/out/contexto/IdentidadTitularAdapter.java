@@ -2,15 +2,15 @@ package com.projects.kapikua_api.billetera.infrastructure.adapter.out.contexto;
 
 import com.projects.kapikua_api.billetera.application.port.out.IdentidadTitular;
 
-import com.projects.kapikua_api.identidad.service.IdentidadService;
+import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
 import com.projects.kapikua_api.shared.UsuarioId;
 import org.springframework.stereotype.Component;
 
 @Component
 class IdentidadTitularAdapter implements IdentidadTitular {
-    private final IdentidadService identidad;
+    private final ClienteIdentidad identidad;
 
-    IdentidadTitularAdapter(IdentidadService identidad) {
+    IdentidadTitularAdapter(ClienteIdentidad identidad) {
         this.identidad = identidad;
     }
 

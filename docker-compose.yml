@@ -43,6 +43,31 @@ services:
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
+      KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # Fase 4: registro, inicio de sesión (único que emite el JWT), consentimientos y códigos de un solo uso.
+  identidad-service:
+    build:
+      context: .
+      args:
+        MODULO: identidad-service
+    expose:
+      - "8081"
+    environment:
+      PORT: "8081"
+      KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_identidad
+      KAPIKUA_DB_USUARIO: kapikua_identidad
+      KAPIKUA_DB_CLAVE: kapikua_identidad
+      KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+      KAPIKUA_COOKIE_SEGURA: "false"
+      KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_MONOLITO_URL: http://monolito:8090
       RABBITMQ_HOST: rabbitmq
     depends_on:
       postgres:
@@ -66,6 +91,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_MONOLITO_URL: http://monolito:8090
       RABBITMQ_HOST: rabbitmq
     depends_on:
@@ -74,7 +100,8 @@ services:
       rabbitmq:
         condition: service_healthy
 
-  # Único puerto expuesto (8080). /admin/** y /reclamos/** van a cumplimiento-service; lo demás, al monolito.
+  # Único puerto expuesto (8080). / /inicio /login /registro /logout y /admin van a identidad-service; /admin/** y
+  # /reclamos/** a cumplimiento-service; lo demás, al monolito.
   gateway:
     build:
       context: .
@@ -86,9 +113,11 @@ services:
       PORT: "8080"
       KAPIKUA_MONOLITO_URL: http://monolito:8090
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
+      KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
     depends_on:
       - monolito
       - cumplimiento-service
+      - identidad-service
 
 volumes:
   pgdata:

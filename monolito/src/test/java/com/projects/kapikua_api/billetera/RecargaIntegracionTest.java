@@ -1,12 +1,10 @@
 package com.projects.kapikua_api.billetera;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.billetera.application.port.in.RecargarUseCase;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.billetera.infrastructure.adapter.in.web.FirmaNotificaciones;
 import com.projects.kapikua_api.billetera.infrastructure.adapter.out.canal.CanalRecargaSimulado;
-import com.projects.kapikua_api.identidad.dto.RegistroForm;
-import com.projects.kapikua_api.identidad.error.RegistroError;
-import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -39,7 +37,7 @@ class RecargaIntegracionTest {
         registro.add("spring.datasource.url", () -> System.getenv("KAPIKUA_DB_PRUEBAS"));
     }
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired RecargarUseCase recargar;
     @Autowired CanalRecargaSimulado red;
     @Autowired FirmaNotificaciones firma;
@@ -53,9 +51,8 @@ class RecargaIntegracionTest {
         String dni;
         do { dni = String.valueOf(10_000_000 + r.nextInt(89_999_999)); } while (dni.endsWith("666"));
         var celular = "9" + (10_000_000 + r.nextInt(89_999_999));
-        var resultado = registrar.registrar(new RegistroForm(dni, LocalDate.of(1990, 1, 1),
-                "r" + dni + "@outlook.com", celular, null, "Kapikua2026", true));
-        return ((Result.Ok<UsuarioId, RegistroError>) resultado).valor();
+        var id = usuarios.registrar(dni, "r" + dni + "@outlook.com", celular, null);
+        return id;
     }
 
     private static <T> T ok(Result<T, ErrorBilletera> r) {

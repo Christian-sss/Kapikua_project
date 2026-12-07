@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.credito;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.DatosDePrueba;
 import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.dto.HojaResumen;
@@ -11,7 +12,6 @@ import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.dto.ResultadoSolicitud;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.evaluacion.domain.model.Destino;
-import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -38,7 +38,7 @@ class CreditoIntegracionTest {
         registro.add("spring.datasource.url", () -> System.getenv("KAPIKUA_DB_PRUEBAS"));
     }
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired OriginacionService originacion;
     @Autowired AvalService avales;
     @Autowired AceptacionService aceptar;
@@ -50,7 +50,7 @@ class CreditoIntegracionTest {
 
     @BeforeEach
     void preparar() {
-        datos = new DatosDePrueba(registrar, jdbc, clock);
+        datos = new DatosDePrueba(usuarios, jdbc, clock);
     }
 
     private static <T> T ok(Result<T, ErrorCredito> r) {

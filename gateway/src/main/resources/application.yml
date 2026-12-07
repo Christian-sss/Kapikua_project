@@ -9,6 +9,12 @@ spring:
           default-filters:
             - PreserveHostHeader
           routes:
+            # Fase 4: identidad-service atiende la portada, el inicio y cierre de sesión, el registro y el panel del
+            # Administrador (/admin exacto: debe ir antes de /admin/** de cumplimiento).
+            - id: identidad
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/,/inicio,/login,/registro,/logout,/admin
             # Fase 3: cumplimiento-service atiende reclamos y administración (alertas, reclamos, reportes).
             - id: cumplimiento
               uri: ${KAPIKUA_CUMPLIMIENTO_URL:http://localhost:8085}

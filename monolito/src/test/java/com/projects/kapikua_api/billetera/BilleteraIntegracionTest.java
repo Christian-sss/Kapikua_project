@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.billetera;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.billetera.application.port.in.Comprobante;
 import com.projects.kapikua_api.billetera.application.port.in.VistaPrevia;
 import com.projects.kapikua_api.billetera.application.service.ConsultaBilleteraService;
@@ -7,9 +8,6 @@ import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.billetera.application.service.BilleteraService;
 import com.projects.kapikua_api.billetera.application.service.OperacionesCreditoService;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
-import com.projects.kapikua_api.identidad.dto.RegistroForm;
-import com.projects.kapikua_api.identidad.service.RegistroService;
-import com.projects.kapikua_api.identidad.error.RegistroError;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -42,7 +40,7 @@ class BilleteraIntegracionTest {
         registro.add("spring.datasource.url", () -> System.getenv("KAPIKUA_DB_PRUEBAS"));
     }
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired EnvioService enviar;
     @Autowired ConsultaBilleteraService consultar;
     @Autowired BilleteraService gestionarEstado;
@@ -57,10 +55,8 @@ class BilleteraIntegracionTest {
         String dni;
         do { dni = String.valueOf(10_000_000 + r.nextInt(89_999_999)); } while (dni.endsWith("666"));
         var celular = "9" + (10_000_000 + r.nextInt(89_999_999));
-        var resultado = registrar.registrar(new RegistroForm(dni, LocalDate.of(1990, 1, 1),
-                "c" + dni + "@outlook.com", celular, negocio, "Kapikua2026", true));
-        assertThat(resultado).isInstanceOf(Result.Ok.class);
-        return new Cliente(((Result.Ok<UsuarioId, RegistroError>) resultado).valor(), celular);
+        var id = usuarios.registrar(dni, "c" + dni + "@outlook.com", celular, negocio);
+        return new Cliente(id, celular);
     }
 
     /** Saldo inicial de prueba: el sistema no tiene recarga, así que se carga directo en la base. */
@@ -95,45 +91,6 @@ class BilleteraIntegracionTest {
         var ana = registrarCliente("Bodega Ana");
         assertThat(saldo(ana)).isEqualTo(Dinero.CERO);
         assertThat(consultar.celularRegistrado(ana.celular())).isTrue();
-
-        var otra = registrar.registrar(new RegistroForm("45612378", LocalDate.of(1990, 1, 1),
-                "otra@outlook.com", ana.celular(), null, "Kapikua2026", true));
-        assertThat(((Result.Err<UsuarioId, RegistroError>) otra).error()).isInstanceOf(RegistroError.CelularDuplicado.class);
-    }
-
-    @Test
-    void siFallaLaAperturaDeBilleteraSeRevierteElRegistroYSePuedeReintentar() {
-        var dni = "73982461";
-        var correo = "registro.rollback@outlook.com";
-        var nacimiento = LocalDate.of(1990, 1, 1);
-        var contrasena = "Kapikua2026";
-        // Identidad acepta los datos, pero billetera no puede guardar un nombre de negocio de más de 100 caracteres.
-        var celularFallido = "9" + (10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
-        var invalido = new RegistroForm(dni, nacimiento, correo, celularFallido, "B".repeat(101),
-                contrasena, true);
-
-        assertThatThrownBy(() -> registrar.registrar(invalido))
-                .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(jdbc.queryForObject("select count(*) from identidad.usuario where dni = ?", Integer.class, dni))
-                .isZero();
-
-        var celular = "9" + (10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
-        var resultado = registrar.registrar(new RegistroForm(dni, nacimiento, correo, celular, "Bodega",
-                contrasena, true));
-        assertThat(resultado).isInstanceOf(Result.Ok.class);
-        var id = ((Result.Ok<UsuarioId, RegistroError>) resultado).valor();
-        assertThat(saldo(new Cliente(id, celular))).isEqualTo(Dinero.CERO);
-        assertThat(jdbc.queryForObject("""
-                select count(*) from identidad.consentimiento
-                where usuario_id = ? and tipo = 'TERMINOS_SERVICIO' and revocado_en is null
-                """, Integer.class, id.valor())).isEqualTo(1);
-    }
-
-    @Test
-    void noSeRegistraUnUsuarioSinCelular() {
-        var resultado = registrar.registrar(new RegistroForm("73982462", LocalDate.of(1990, 1, 1),
-                "registro.sin.celular@outlook.com", null, null, "Kapikua2026", true));
-        assertThat(resultado).isEqualTo(Result.err(new RegistroError.DatoInvalido("celular")));
     }
 
     @Test

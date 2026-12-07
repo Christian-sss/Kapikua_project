@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.billetera.infrastructure.adapter.in.web;
 
 import com.projects.kapikua_api.billetera.application.port.in.ConciliarUseCase;
+import com.projects.kapikua_api.billetera.application.port.in.ConsultarBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.EstadoBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.OperacionTitular;
 import com.projects.kapikua_api.billetera.application.port.in.SupervisionBilleteraUseCase;
@@ -36,19 +37,30 @@ class BilleteraInternaController {
 
     record Motivo(String motivo) {}
 
+    record Registrado(boolean registrado) {}
+
     private final SupervisionBilleteraUseCase supervision;
     private final EstadoBilleteraUseCase estado;
     private final ConciliarUseCase conciliacion;
+    private final ConsultarBilleteraUseCase consulta;
     private final TransactionTemplate transaccion;
     private final Clock clock;
 
     BilleteraInternaController(SupervisionBilleteraUseCase supervision, EstadoBilleteraUseCase estado,
-                               ConciliarUseCase conciliacion, TransactionTemplate transaccion, Clock clock) {
+                               ConciliarUseCase conciliacion, ConsultarBilleteraUseCase consulta,
+                               TransactionTemplate transaccion, Clock clock) {
         this.supervision = supervision;
         this.estado = estado;
         this.conciliacion = conciliacion;
+        this.consulta = consulta;
         this.transaccion = transaccion;
         this.clock = clock;
+    }
+
+    /** Identidad lo pregunta al registrar: un celular solo puede tener una billetera. */
+    @GetMapping("/internal/billeteras/celulares/{celular}")
+    Registrado celularRegistrado(@PathVariable String celular) {
+        return new Registrado(consulta.celularRegistrado(celular));
     }
 
     @GetMapping("/internal/billeteras/{id}/titular")

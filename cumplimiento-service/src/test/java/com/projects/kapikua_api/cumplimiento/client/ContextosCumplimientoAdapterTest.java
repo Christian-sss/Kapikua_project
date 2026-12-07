@@ -2,6 +2,7 @@ package com.projects.kapikua_api.cumplimiento.client;
 
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.cliente.ClienteInterno;
+import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -30,7 +31,8 @@ class ContextosCumplimientoAdapterTest {
     void preparar() {
         var builder = RestClient.builder();
         servidor = MockRestServiceServer.bindTo(builder).build();
-        adaptador = new ContextosCumplimientoAdapter(new ClienteInterno(builder, "http://monolito", "secreto"));
+        adaptador = new ContextosCumplimientoAdapter(new ClienteInterno(builder, "http://monolito", "secreto"),
+                new ClienteIdentidad(new ClienteInterno(builder, "http://identidad", "secreto")));
     }
 
     @Test
@@ -56,8 +58,8 @@ class ContextosCumplimientoAdapterTest {
 
     @Test
     void elClienteSeArmaConNombreYDniEnmascarado() {
-        servidor.expect(requestTo("http://monolito/internal/usuarios/5"))
-                .andRespond(withSuccess("{\"nombres\":\"Ana\",\"apellidos\":\"Quispe\",\"dniEnmascarado\":\"****5678\"}",
+        servidor.expect(requestTo("http://identidad/internal/usuarios/5"))
+                .andRespond(withSuccess("{\"usuarioId\":{\"valor\":5},\"dni\":\"12345678\",\"nombres\":\"Ana\",\"apellidos\":\"Quispe\",\"correo\":\"a@b.pe\",\"dniEnmascarado\":\"****5678\",\"identidadValidada\":true,\"activo\":true}",
                         MediaType.APPLICATION_JSON));
 
         var datos = adaptador.cliente(new UsuarioId(5L)).orElseThrow();

@@ -37,7 +37,7 @@ public class JwtCookieFilter extends OncePerRequestFilter {
         if (token != null) {
             var sesion = validador.validar(token);
             if (sesion.isPresent()) {
-                var principal = new UsuarioDelToken(sesion.get().usuarioId(), sesion.get().rol());
+                var principal = new UsuarioDelToken(sesion.get().usuarioId(), sesion.get().rol(), sesion.get().nombres());
                 var auth = UsernamePasswordAuthenticationToken.authenticated(principal, null, principal.getAuthorities());
                 var contexto = SecurityContextHolder.createEmptyContext();
                 contexto.setAuthentication(auth);

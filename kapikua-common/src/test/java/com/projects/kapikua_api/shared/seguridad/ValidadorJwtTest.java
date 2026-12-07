@@ -22,6 +22,13 @@ class ValidadorJwtTest {
     }
 
     @Test
+    void losNombresSonOpcionalesYSeLeenSiVienenEnElToken() {
+        assertThat(validador.validar(token(SECRETO, 1, "CLIENTE", "Ana Quispe", Duration.ofMinutes(15))).orElseThrow().nombres())
+                .isEqualTo("Ana Quispe");
+        assertThat(validador.validar(token(SECRETO, 1, "CLIENTE", Duration.ofMinutes(15))).orElseThrow().nombres()).isEmpty();
+    }
+
+    @Test
     void rechazaTokenVencidoFirmaAjenaOBasura() {
         assertThat(validador.validar(token(SECRETO, 1, "CLIENTE", Duration.ofMinutes(-1)))).isEmpty();
         assertThat(validador.validar(token("otro-secreto-distinto-de-32-caracteres-o-mas", 1, "CLIENTE",

@@ -6,6 +6,7 @@ import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.cliente.ClienteInterno;
 import com.projects.kapikua_api.shared.cliente.ErrorInterno;
+import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.stereotype.Component;
@@ -30,12 +31,12 @@ class ContextosCumplimientoAdapter implements ContextosCumplimiento {
 
     record EstadoDto(boolean bloqueada) {}
 
-    record UsuarioDto(String nombres, String apellidos, String dniEnmascarado) {}
-
     private final ClienteInterno monolito;
+    private final ClienteIdentidad identidad;
 
-    ContextosCumplimientoAdapter(@Qualifier("monolito") ClienteInterno monolito) {
+    ContextosCumplimientoAdapter(@Qualifier("monolito") ClienteInterno monolito, ClienteIdentidad identidad) {
         this.monolito = monolito;
+        this.identidad = identidad;
     }
 
     @Override
@@ -84,8 +85,7 @@ class ContextosCumplimientoAdapter implements ContextosCumplimiento {
 
     @Override
     public Optional<DatosCliente> cliente(UsuarioId usuarioId) {
-        return opcional(monolito.get("/internal/usuarios/{id}", UsuarioDto.class, usuarioId.valor()))
-                .map(u -> new DatosCliente(u.nombres() + " " + u.apellidos(), u.dniEnmascarado()));
+        return identidad.porId(usuarioId).map(u -> new DatosCliente(u.nombres() + " " + u.apellidos(), u.dniEnmascarado()));
     }
 
     private static <T> T requerir(Result<T, ErrorInterno> resultado) {

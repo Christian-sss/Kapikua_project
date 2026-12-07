@@ -17,9 +17,10 @@ import java.util.Optional;
  */
 public class ValidadorJwt {
     private static final String CLAIM_ROL = "rol";
+    private static final String CLAIM_NOMBRES = "nombres";
 
-    /** Usuario y rol que dice el token. */
-    public record Sesion(UsuarioId usuarioId, String rol) {}
+    /** Usuario, rol y nombres que dice el token (los nombres son opcionales: "" si no vienen). */
+    public record Sesion(UsuarioId usuarioId, String rol, String nombres) {}
 
     private final SecretKey clave;
     private final Clock clock;
@@ -46,7 +47,8 @@ public class ValidadorJwt {
                     .getPayload();
             var rol = claims.get(CLAIM_ROL, String.class);
             if (rol == null || rol.isBlank()) return Optional.empty();
-            return Optional.of(new Sesion(new UsuarioId(Long.valueOf(claims.getSubject())), rol));
+            var nombres = claims.get(CLAIM_NOMBRES, String.class);
+            return Optional.of(new Sesion(new UsuarioId(Long.valueOf(claims.getSubject())), rol, nombres == null ? "" : nombres));
         } catch (JwtException | IllegalArgumentException e) {
             return Optional.empty();
         }

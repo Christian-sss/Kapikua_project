@@ -4,8 +4,8 @@ import com.projects.kapikua_api.billetera.application.port.in.ConsultarCobrosUse
 import com.projects.kapikua_api.evaluacion.application.port.out.CobrosCliente;
 import com.projects.kapikua_api.evaluacion.application.port.out.IdentidadCliente;
 import com.projects.kapikua_api.evaluacion.domain.model.CobrosDelPeriodo;
-import com.projects.kapikua_api.identidad.service.IdentidadService;
-import com.projects.kapikua_api.identidad.entity.TipoConsentimiento;
+import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
+import com.projects.kapikua_api.shared.identidad.TipoConsentimiento;
 import com.projects.kapikua_api.shared.UsuarioId;
 import org.springframework.stereotype.Component;
 
@@ -29,9 +29,9 @@ class CobrosClienteAdapter implements CobrosCliente {
 
 @Component
 class IdentidadClienteAdapter implements IdentidadCliente {
-    private final IdentidadService identidad;
+    private final ClienteIdentidad identidad;
 
-    IdentidadClienteAdapter(IdentidadService identidad) {
+    IdentidadClienteAdapter(ClienteIdentidad identidad) {
         this.identidad = identidad;
     }
 

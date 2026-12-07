@@ -9,7 +9,7 @@ import java.util.Collection;
 import java.util.List;
 
 /** Usuario que sale de un JWT válido: el servicio que lo recibe no consulta la base de identidad. */
-public record UsuarioDelToken(UsuarioId usuarioId, String rol) implements UsuarioAutenticado {
+public record UsuarioDelToken(UsuarioId usuarioId, String rol, String nombres) implements UsuarioAutenticado {
     public Collection<? extends GrantedAuthority> getAuthorities() {
         return List.of(new SimpleGrantedAuthority("ROLE_" + rol));
     }

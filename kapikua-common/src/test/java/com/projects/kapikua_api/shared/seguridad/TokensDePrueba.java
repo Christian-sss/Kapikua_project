@@ -20,10 +20,17 @@ final class TokensDePrueba {
     private TokensDePrueba() {}
 
     static String token(String secreto, long usuarioId, String rol, Duration vigencia) {
+        return token(secreto, usuarioId, rol, null, vigencia);
+    }
+
+    /** Con el claim opcional {@code nombres} que identidad agrega al emitir. */
+    static String token(String secreto, long usuarioId, String rol, String nombres, Duration vigencia) {
         SecretKey clave = Keys.hmacShaKeyFor(secreto.getBytes(StandardCharsets.UTF_8));
-        return Jwts.builder()
+        var constructor = Jwts.builder()
                 .subject(Long.toString(usuarioId))
-                .claim("rol", rol)
+                .claim("rol", rol);
+        if (nombres != null) constructor.claim("nombres", nombres);
+        return constructor
                 .issuedAt(Date.from(AHORA))
                 .expiration(Date.from(AHORA.plus(vigencia)))
                 .signWith(clave)

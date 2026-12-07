@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.billetera;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.administracion.Periodo;
 import com.projects.kapikua_api.administracion.ReportesConsulta;
 import com.projects.kapikua_api.billetera.application.port.in.ConciliarUseCase;
@@ -10,9 +11,6 @@ import com.projects.kapikua_api.billetera.application.port.in.RetirarUseCase;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.billetera.infrastructure.adapter.out.canal.CanalRecargaSimulado;
 import com.projects.kapikua_api.billetera.infrastructure.adapter.out.canal.CanalRetiroSimulado;
-import com.projects.kapikua_api.identidad.dto.RegistroForm;
-import com.projects.kapikua_api.identidad.error.RegistroError;
-import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -56,7 +54,7 @@ class ConciliacionIntegracionTest {
 
     static final String CCI = "00212345678901234567";
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired RecargarUseCase recargar;
     @Autowired CuentaDestinoUseCase cuentas;
     @Autowired RetirarUseCase retirar;
@@ -74,9 +72,8 @@ class ConciliacionIntegracionTest {
         String dni;
         do { dni = String.valueOf(10_000_000 + r.nextInt(89_999_999)); } while (dni.endsWith("666"));
         var celular = "9" + (10_000_000 + r.nextInt(89_999_999));
-        var resultado = registrar.registrar(new RegistroForm(dni, LocalDate.of(1990, 1, 1),
-                "c" + dni + "@outlook.com", celular, null, "Kapikua2026", true));
-        return ((Result.Ok<UsuarioId, RegistroError>) resultado).valor();
+        var id = usuarios.registrar(dni, "c" + dni + "@outlook.com", celular, null);
+        return id;
     }
 
     private static <T> T ok(Result<T, ErrorBilletera> r) {

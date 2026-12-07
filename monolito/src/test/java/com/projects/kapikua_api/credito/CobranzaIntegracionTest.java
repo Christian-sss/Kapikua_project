@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.credito;
 
+import com.projects.kapikua_api.UsuariosDePrueba;
 import com.projects.kapikua_api.DatosDePrueba;
 import com.projects.kapikua_api.billetera.application.service.EnvioService;
 import com.projects.kapikua_api.credito.service.AceptacionService;
@@ -12,7 +13,6 @@ import com.projects.kapikua_api.credito.dto.DetallePrestamo;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.model.ModalidadPago;
 import com.projects.kapikua_api.evaluacion.domain.model.Destino;
-import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -40,7 +40,7 @@ class CobranzaIntegracionTest {
         registro.add("spring.datasource.url", () -> System.getenv("KAPIKUA_DB_PRUEBAS"));
     }
 
-    @Autowired RegistroService registrar;
+    @Autowired UsuariosDePrueba usuarios;
     @Autowired OriginacionService originacion;
     @Autowired AvalService avales;
     @Autowired AceptacionService aceptar;
@@ -54,7 +54,7 @@ class CobranzaIntegracionTest {
 
     @BeforeEach
     void preparar() {
-        datos = new DatosDePrueba(registrar, jdbc, clock);
+        datos = new DatosDePrueba(usuarios, jdbc, clock);
     }
 
     private record Escenario(DatosDePrueba.Cliente ana, DatosDePrueba.Cliente luis, Long prestamoId) {}
