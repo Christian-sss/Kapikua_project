@@ -11,9 +11,8 @@ import java.time.Duration;
 
 /**
  * Clientes REST hacia billetera-service (supervisión, bloqueo, conciliación y los datos de los reportes de clientes,
- * transacciones y conciliación) y hacia el monolito, que por ahora aloja créditos (datos de los reportes de créditos y
- * cobranza). Los clientes {@code ...Lento} son para los reportes y la conciliación manual, que tardan más que una
- * consulta corriente.
+ * transacciones y conciliación) y hacia credito-service (datos de los reportes de créditos y cobranza). Los clientes
+ * {@code ...Lento} son para los reportes y la conciliación manual, que tardan más que una consulta corriente.
  */
 @Configuration
 class ClientesInternosConfig {
@@ -38,8 +37,8 @@ class ClientesInternosConfig {
     }
 
     @Bean
-    @Qualifier("monolitoLento")
-    ClienteInterno monolitoLento(@Value("${kapikua.monolito.url}") String url, @Value("${kapikua.interno.token}") String token) {
+    @Qualifier("creditoLento")
+    ClienteInterno creditoLento(@Value("${kapikua.credito.url}") String url, @Value("${kapikua.interno.token}") String token) {
         return new ClienteInterno(url, token, ESPERA_LARGA);
     }
 }

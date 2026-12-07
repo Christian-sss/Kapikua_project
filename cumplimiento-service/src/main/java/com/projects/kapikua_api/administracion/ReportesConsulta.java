@@ -24,8 +24,8 @@ import java.util.stream.Collectors;
 
 /**
  * Reportes del Administrador. Ya no hacen SQL entre esquemas: cada servicio entrega los datos de sus tablas en
- * {@code GET /internal/reportes/{tipo}}. Clientes y transacciones los da billetera-service; créditos y cobranza, el
- * monolito (mientras créditos siga en él). El de conciliación une las recargas y retiros que entrega billetera con las
+ * {@code GET /internal/reportes/{tipo}}. Clientes y transacciones los da billetera-service; créditos y cobranza,
+ * credito-service. El de conciliación une las recargas y retiros que entrega billetera con las
  * alertas de conciliación de la base de este servicio.
  */
 @Service
@@ -60,14 +60,14 @@ public class ReportesConsulta {
                             String referenciaExterna, String estado, boolean abierta, String prefijo) {}
 
     private final ClienteInterno billetera;
-    private final ClienteInterno monolito;
+    private final ClienteInterno credito;
     private final AlertaRepository alertas;
     private final Clock clock;
 
     public ReportesConsulta(@Qualifier("billeteraLento") ClienteInterno billetera,
-                            @Qualifier("monolitoLento") ClienteInterno monolito, AlertaRepository alertas, Clock clock) {
+                            @Qualifier("creditoLento") ClienteInterno credito, AlertaRepository alertas, Clock clock) {
         this.billetera = billetera;
-        this.monolito = monolito;
+        this.credito = credito;
         this.alertas = alertas;
         this.clock = clock;
     }
@@ -93,7 +93,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCredito> creditos(Periodo p, String estado, int limite) {
-        return remoto(monolito, "creditos", p, estado, limite, new ParameterizedTypeReference<>() {});
+        return remoto(credito, "creditos", p, estado, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaCuota> cobranza(Periodo p, String estado) {
@@ -101,7 +101,7 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCuota> cobranza(Periodo p, String estado, int limite) {
-        return remoto(monolito, "cobranza", p, estado, limite, new ParameterizedTypeReference<>() {});
+        return remoto(credito, "cobranza", p, estado, limite, new ParameterizedTypeReference<>() {});
     }
 
     public Reporte<FilaConciliacion> conciliacion(Periodo p, String resultado) {

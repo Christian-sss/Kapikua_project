@@ -15,15 +15,15 @@ import org.springframework.stereotype.Component;
 class GarantiasAvalAdapter implements GarantiasAval {
     record Respalda(boolean respalda) {}
 
-    private final ClienteInterno monolito;
+    private final ClienteInterno credito;
 
-    GarantiasAvalAdapter(@Qualifier("monolito") ClienteInterno monolito) {
-        this.monolito = monolito;
+    GarantiasAvalAdapter(@Qualifier("credito") ClienteInterno credito) {
+        this.credito = credito;
     }
 
     @Override
     public boolean respaldaPrestamoVigente(UsuarioId usuarioId) {
-        return switch (monolito.get("/internal/avales/{usuarioId}/respalda-prestamo", Respalda.class, usuarioId.valor())) {
+        return switch (credito.get("/internal/avales/{usuarioId}/respalda-prestamo", Respalda.class, usuarioId.valor())) {
             case Result.Ok<Respalda, ErrorInterno> ok -> ok.valor().respalda();
             case Result.Err<Respalda, ErrorInterno> err -> throw new IllegalStateException(
                     "No se pudo consultar el aval en créditos (" + err.error().tipo() + ", " + err.error().estado() + ")");

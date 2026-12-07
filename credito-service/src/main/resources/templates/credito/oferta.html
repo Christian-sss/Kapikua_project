@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Mi solicitud')}"></head>
+<body>
+<header th:replace="~{fragmentos :: barra('credito')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container container-md" th:attr="data-en-vivo=@{/credito/eventos}">
+        <div class="page-head">
+            <a class="back-link" th:href="@{/credito}"><svg th:replace="~{fragmentos :: icono('i-back')}"></svg>Mi crédito</a>
+            <h1>Tu solicitud</h1>
+        </div>
+
+        <div class="stack-lg">
+            <div class="stack" th:if="${error != null or aviso == 'aval'}">
+                <div class="notice danger" th:if="${error}"><svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg><div th:text="${error}">Error</div></div>
+                <div class="notice info" th:if="${aviso == 'aval'}"><svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg>
+                    <div>Invitamos a tu aval. Tiene 48 horas para aceptar.</div></div>
+            </div>
+
+            <!-- Oferta denegada por la entidad aliada -->
+            <section class="verdict noapto" th:if="${o.motivoDenegacion()}">
+                <div class="verdict-head">
+                    <span class="ico-box"><svg th:replace="~{fragmentos :: icono('i-ban')}"></svg></span>
+                    <div><span class="badge danger">OFERTA DENEGADA</span><h3>Financiera Ayni Sur no aprobó el crédito</h3></div>
+                </div>
+                <p class="small"><b>Motivo informado por la entidad:</b> <span th:text="${o.motivoDenegacion()}"></span></p>
+            </section>
+
+            <!-- Recomendación de Kapikua -->
+            <section class="verdict" th:unless="${o.motivoDenegacion()}"
+                     th:classappend="${o.recomendacion() == 'APTO'} ? 'apto' : (${o.recomendacion() == 'APTO_CON_AJUSTE'} ? 'ajuste' : 'noapto')">
+                <div class="verdict-head">
+                    <span class="ico-box"><svg th:replace="~{fragmentos :: icono(${o.recomendacion() == 'APTO'} ? 'i-check-circle' : 'i-info')}"></svg></span>
+                    <div>
+                        <span class="badge" th:classappend="${o.recomendacion() == 'APTO'} ? 'success' : 'warning'"
+                              th:text="${#strings.replace(o.recomendacion(), '_', ' ')}">APTO</span>
+                        <h3 th:text="${o.recomendacion() == 'APTO'} ? '¡Tu solicitud califica!' : 'Podemos ofrecerte un monto menor'">¡Tu solicitud califica!</h3>
+                    </div>
+                </div>
+                <p class="small" th:unless="${#strings.isEmpty(o.motivo())}" th:text="${o.motivo()}"></p>
+                <dl class="kv">
+                    <div><dt th:text="${o.condicionesConfirmadas()} ? 'Monto confirmado' : (${o.eligioConAval()} ? 'Monto con aval' : 'Monto sin aval')">Monto</dt><dd th:text="${o.monto()}"></dd></div>
+                    <div><dt>Cuotas</dt><dd th:text="${o.cuotas()} + ' semanales'"></dd></div>
+                    <div><dt>TEA</dt><dd th:text="${o.tea().stripTrailingZeros().toPlainString()} + ' %'"></dd></div>
+                    <div><dt>Cuota semanal</dt><dd th:text="${o.cuota()}"></dd></div>
+                    <div><dt>Vigente hasta</dt><dd th:text="${#temporals.format(o.vigenteHasta(), 'dd/MM/yyyy')}"></dd></div>
+                </dl>
+            </section>
+
+            <!-- Elección: oferta sin aval o mejorada con aval (RN-21) -->
+            <section class="card" th:if="${o.puedeElegir()}" aria-labelledby="t-elegir">
+                <div class="card-head"><h2 id="t-elegir">Elige tu oferta</h2></div>
+                <p class="small muted">Puedes continuar sin aval o mejorar tu oferta con un aval: otro usuario de Kapikua que
+                    responde solo por las cuotas vencidas. Lo que pague tu aval lo reembolsas tú.</p>
+                <div class="grid grid-2" style="margin-top: var(--space-4)">
+                    <div class="stack">
+                        <h3>Sin aval</h3>
+                        <dl class="kv">
+                            <div><dt>Monto</dt><dd th:text="${o.montoSinAval()}"></dd></div>
+                            <div><dt>Cuota semanal</dt><dd th:text="${o.cuotaSinAval()}"></dd></div>
+                        </dl>
+                        <form th:action="@{/credito/ofertas/{id}/sin-aval(id=${o.id()})}" method="post">
+                            <button class="btn btn-outline btn-block" type="submit">Continuar sin aval</button>
+                        </form>
+                    </div>
+                    <div class="stack">
+                        <h3>Con aval</h3>
+                        <dl class="kv">
+                            <div><dt>Monto</dt><dd th:text="${o.montoConAval()}"></dd></div>
+                            <div><dt>Cuota semanal</dt><dd th:text="${o.cuotaConAval()}"></dd></div>
+                        </dl>
+                        <a class="btn btn-primary btn-block" href="#t-invitar">Invitar a un aval</a>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Estado de la oferta y siguiente paso -->
+            <section class="card" aria-labelledby="t-oferta">
+                <div class="card-head"><h2 id="t-oferta">Estado de tu oferta</h2><span class="badge warning" th:text="${o.estado()}">PENDIENTE_EFA</span></div>
+                <ol class="timeline">
+                    <li class="is-done"><span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-check')}"></svg></span>
+                        <div><b>Evaluación de KAPIKUA</b><small th:text="'Recomendación ' + ${o.recomendacion()}"></small></div></li>
+                    <li th:if="${o.ofreceAval()}" th:class="${o.puedeElegir()} ? 'is-current' : 'is-done'">
+                        <span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-handshake')}"></svg></span>
+                        <div><b>Elige con o sin aval</b><small th:text="${o.conAval() == null} ? 'El aval es opcional y mejora tu oferta.'
+                            : (${o.eligioConAval()} ? 'Elegiste la oferta con aval.' : 'Elegiste la oferta sin aval.')"></small></div></li>
+                    <li th:class="${o.puedeAceptar()} ? 'is-done' : (${o.puedeEnviarAEntidad()} ? 'is-current' : '')">
+                        <span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-shield')}"></svg></span>
+                        <div><b>Decisión de Financiera Ayni Sur</b><small>Confirma o deniega tu crédito.</small></div></li>
+                    <li th:class="${o.puedeAceptar()} ? 'is-current' : ''">
+                        <span class="dot-ico"><svg th:replace="~{fragmentos :: icono('i-file')}"></svg></span>
+                        <div><b>Acepta la oferta y recibe tu dinero</b><small>Revisas la hoja resumen y aceptas con tu código.</small></div></li>
+                </ol>
+
+                <div class="notice info" th:if="${o.puedeAceptar()}" style="margin-top: var(--space-4)">
+                    <svg th:replace="~{fragmentos :: icono('i-check-circle')}"></svg><div>Financiera Ayni Sur confirmó tu crédito.</div></div>
+                <div class="notice warning" th:if="${o.puedeEnviarAEntidad()}" style="margin-top: var(--space-4)">
+                    <svg th:replace="~{fragmentos :: icono('i-clock')}"></svg><div>La entidad aliada todavía no respondió.</div></div>
+
+                <div class="btn-row" style="margin-top: var(--space-4)">
+                    <a class="btn btn-primary btn-lg" th:if="${o.puedeAceptar()}" th:href="@{/credito/ofertas/{id}/hoja(id=${o.id()})}">
+                        Ver hoja resumen y aceptar <svg th:replace="~{fragmentos :: icono('i-arrow')}"></svg></a>
+                    <form th:if="${o.puedeEnviarAEntidad()}" th:action="@{/credito/ofertas/{id}/enviar(id=${o.id()})}" method="post">
+                        <button class="btn btn-primary btn-lg" type="submit"><svg th:replace="~{fragmentos :: icono('i-send')}"></svg>Enviar a la entidad aliada</button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- Avales -->
+            <div class="grid grid-2" th:if="${o.puedeElegir() or !#lists.isEmpty(o.avales())}">
+                <form class="card stack" th:if="${o.puedeElegir()}" th:action="@{/credito/ofertas/{id}/aval(id=${o.id()})}" method="post" aria-labelledby="t-invitar">
+                    <h2 class="card-title" id="t-invitar">Invitar a un aval</h2>
+                    <div class="field">
+                        <label for="celular">Celular de tu aval</label>
+                        <div class="input-group">
+                            <span class="prefix"><svg th:replace="~{fragmentos :: icono('i-phone')}"></svg></span>
+                            <input class="input" id="celular" name="celular" type="tel" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" required>
+                        </div>
+                        <span class="hint">Debe tener billetera KAPIKUA.</span>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit"><svg th:replace="~{fragmentos :: icono('i-send')}"></svg>Enviar invitación</button>
+                    <p class="xs muted">Tu aval tendrá 48 horas para aceptar.</p>
+                </form>
+
+                <section class="card" th:unless="${#lists.isEmpty(o.avales())}" aria-labelledby="t-avales">
+                    <div class="card-head"><h2 id="t-avales">Tus avales</h2></div>
+                    <ul class="aval-slots">
+                        <li class="aval-slot" th:each="a : ${o.avales()}">
+                            <span class="avatar" th:text="${#strings.substring(a.nombre(), 0, 1)}">A</span>
+                            <div><b th:text="${a.nombre()}">Aval</b>
+                                <small th:if="${a.vence()}" th:text="'Vence ' + ${#temporals.format(a.vence(), 'dd/MM HH:mm')}"></small></div>
+                            <span class="badge" th:classappend="${a.estado() == 'ACEPTADO'} ? 'success' : (${a.estado() == 'RECHAZADO'} ? 'danger' : 'warning')"
+                                  th:text="${a.estado()}">INVITADO</span>
+                        </li>
+                    </ul>
+                </section>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script th:src="@{/js/credito-en-vivo.js}" defer></script>
+</body>
+</html>

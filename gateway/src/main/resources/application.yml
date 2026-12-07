@@ -31,7 +31,13 @@ spring:
               uri: ${KAPIKUA_BILLETERA_URL:http://localhost:8082}
               predicates:
                 - Path=/billetera,/billetera/**,/simulador/**,/notificaciones/**
-            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fase 7).
+            # Fase 7: credito-service atiende créditos (simulación, solicitud, oferta, aval, préstamo, pagos) y su SSE
+            # /credito/eventos.
+            - id: credito
+              uri: ${KAPIKUA_CREDITO_URL:http://localhost:8084}
+              predicates:
+                - Path=/credito,/credito/**
+            # Lo demás va al monolito, que desde la fase 7 solo sirve los archivos estáticos (css, js, imágenes).
             - id: monolito
               uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
               predicates:

@@ -21,6 +21,7 @@
         <module>cumplimiento-service</module>
         <module>evaluacion-service</module>
         <module>billetera-service</module>
+        <module>credito-service</module>
         <module>monolito</module>
         <module>gateway</module>
     </modules>

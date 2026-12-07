@@ -20,25 +20,25 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
-/** Fase 6: cada reporte pide sus datos al servicio dueño de las tablas (billetera-service o el monolito). */
+/** Cada reporte pide sus datos al servicio dueño de las tablas: billetera-service o credito-service (fase 7). */
 class ReportesConsultaServiciosTest {
     private static final String VACIO = "{\"filas\":[],\"truncado\":false,\"indicadores\":[],\"graficos\":[]}";
 
     private MockRestServiceServer billetera;
-    private MockRestServiceServer monolito;
+    private MockRestServiceServer credito;
     private ReportesConsulta consulta;
     private final Periodo mes = Periodo.de(null, null, LocalDate.of(2026, 12, 6));
 
     @BeforeEach
     void preparar() {
         var paraBilletera = RestClient.builder();
-        var paraMonolito = RestClient.builder();
+        var paraCredito = RestClient.builder();
         billetera = MockRestServiceServer.bindTo(paraBilletera).build();
-        monolito = MockRestServiceServer.bindTo(paraMonolito).build();
+        credito = MockRestServiceServer.bindTo(paraCredito).build();
         var alertas = mock(AlertaRepository.class);
         when(alertas.diferenciasConciliacion()).thenReturn(List.of());
         consulta = new ReportesConsulta(new ClienteInterno(paraBilletera, "http://billetera", "secreto"),
-                new ClienteInterno(paraMonolito, "http://monolito", "secreto"), alertas,
+                new ClienteInterno(paraCredito, "http://credito", "secreto"), alertas,
                 Clock.system(ZoneId.of("America/Lima")));
     }
 
@@ -55,19 +55,19 @@ class ReportesConsultaServiciosTest {
         assertThat(consulta.transacciones(mes, null).vacio()).isTrue();
         assertThat(consulta.conciliacion(mes, null).vacio()).isTrue();
         billetera.verify();
-        monolito.verify();
+        credito.verify();
     }
 
     @Test
-    void creditosYCobranzaVienenDelMonolito() {
-        monolito.expect(requestTo(startsWith("http://monolito/internal/reportes/creditos?")))
+    void creditosYCobranzaVienenDeCreditoService() {
+        credito.expect(requestTo(startsWith("http://credito/internal/reportes/creditos?")))
                 .andRespond(withSuccess(VACIO, MediaType.APPLICATION_JSON));
-        monolito.expect(requestTo(startsWith("http://monolito/internal/reportes/cobranza?")))
+        credito.expect(requestTo(startsWith("http://credito/internal/reportes/cobranza?")))
                 .andRespond(withSuccess(VACIO, MediaType.APPLICATION_JSON));
 
         assertThat(consulta.creditos(mes, null).vacio()).isTrue();
         assertThat(consulta.cobranza(mes, null).vacio()).isTrue();
-        monolito.verify();
+        credito.verify();
         billetera.verify();
     }
 }
