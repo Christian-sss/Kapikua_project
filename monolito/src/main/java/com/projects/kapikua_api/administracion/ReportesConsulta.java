@@ -48,12 +48,15 @@ public class ReportesConsulta {
     private final JdbcClient jdbc;
     private final Clock clock;
     private final ClienteIdentidad identidad;
+    private final NivelesClientes niveles;
     private final JsonMapper json;
 
-    public ReportesConsulta(JdbcClient jdbc, Clock clock, ClienteIdentidad identidad, JsonMapper json) {
+    public ReportesConsulta(JdbcClient jdbc, Clock clock, ClienteIdentidad identidad, NivelesClientes niveles,
+                            JsonMapper json) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.identidad = identidad;
+        this.niveles = niveles;
         this.json = json;
     }
 
@@ -62,19 +65,19 @@ public class ReportesConsulta {
     }
 
     public Reporte<FilaCliente> clientes(Periodo p, String estado, int limite) {
-        // Los usuarios (rol CLIENTE, registrados en el período) los entrega identidad-service: ya no hay JOIN con su tabla.
+        // Los usuarios (rol CLIENTE, registrados en el período) los entrega identidad-service y su nivel crediticio,
+        // evaluacion-service: ya no hay JOIN con sus tablas.
         var registrados = json(identidad.clientesRegistrados(p.inicio(clock.getZone()), p.fin(clock.getZone())));
         var usuarios = Map.<String, Object>of("usuarios", registrados);
         var filtro = """
                 from jsonb_to_recordset(cast(:usuarios as jsonb))
-                       as u(id bigint, dni text, nombre text, fecha_creacion timestamptz, activo boolean)
+                       as u(id bigint, dni text, nombre text, fecha_creacion timestamptz, activo boolean, nivel int)
                 left join billetera.billetera b on b.usuario_id = u.id
-                left join evaluacion.historial_crediticio h on h.usuario_id = u.id
                 where (cast(:estado as varchar) is null or b.estado = :estado)""";
         var filas = parametros(jdbc.sql("""
                 select u.dni, u.nombre, b.nombre_negocio,
                        left(b.numero_celular, 3) || ' *** ' || right(b.numero_celular, 3) as celular,
-                       u.fecha_creacion, h.nivel, b.saldo, b.estado, u.activo
+                       u.fecha_creacion, u.nivel, b.saldo, b.estado, u.activo
                 %s order by u.fecha_creacion desc limit %d""".formatted(filtro, limite + 1)), p, estado)
                 .param("usuarios", registrados)
                 .query((rs, n) -> new FilaCliente(rs.getString("dni"), rs.getString("nombre"), rs.getString("nombre_negocio"),
@@ -95,7 +98,7 @@ public class ReportesConsulta {
 
         // Sin historial todavía = nivel 1 (es el nivel con el que se abre toda cuenta).
         var contados = mapa(parametros(jdbc.sql("""
-                select 'Nivel ' || coalesce(h.nivel, 1) as etiqueta, count(*) as valor %s
+                select 'Nivel ' || coalesce(u.nivel, 1) as etiqueta, count(*) as valor %s
                 group by 1 order by 1""".formatted(filtro)), p, estado).param("usuarios", registrados));
         var porNivel = new LinkedHashMap<String, BigDecimal>();
         for (int n = 1; n <= NIVELES; n++) porNivel.put("Nivel " + n, BigDecimal.ZERO);
@@ -335,10 +338,19 @@ public class ReportesConsulta {
         return new Reporte<>(truncado ? filas.subList(0, limite) : filas, truncado, indicadores, graficos);
     }
 
-    /** Los usuarios del período como JSON para {@code jsonb_to_recordset}: id, DNI enmascarado, nombre, fecha y activo. */
+    /** Los usuarios del período como JSON para {@code jsonb_to_recordset}: id, DNI enmascarado, nombre, fecha, activo y nivel. */
     private String json(List<ResumenUsuario> usuarios) {
-        var filas = usuarios.stream().map(u -> Map.of("id", u.id(), "dni", u.dniEnmascarado(), "nombre", u.nombre(),
-                "fecha_creacion", u.fechaCreacion().toString(), "activo", u.activo())).toList();
+        var niveles = this.niveles.de(usuarios.stream().map(ResumenUsuario::id).toList());
+        var filas = usuarios.stream().map(u -> {
+            var fila = new LinkedHashMap<String, Object>();
+            fila.put("id", u.id());
+            fila.put("dni", u.dniEnmascarado());
+            fila.put("nombre", u.nombre());
+            fila.put("fecha_creacion", u.fechaCreacion().toString());
+            fila.put("activo", u.activo());
+            fila.put("nivel", niveles.get(u.id()));
+            return fila;
+        }).toList();
         return json.writeValueAsString(filas);
     }
 

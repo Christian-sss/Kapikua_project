@@ -7,7 +7,7 @@ import com.projects.kapikua_api.credito.service.AceptacionService;
 import com.projects.kapikua_api.credito.service.AvalService;
 import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import org.junit.jupiter.api.BeforeEach;

@@ -11,7 +11,7 @@ import com.projects.kapikua_api.credito.dto.InvitacionAval;
 import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.dto.ResultadoSolicitud;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -134,8 +134,6 @@ class CreditoIntegracionTest {
         assertThat(jdbc.queryForObject("""
                 select count(*) from billetera.transaccion t join billetera.movimiento m on m.transaccion_id = t.id
                 join billetera.billetera b on b.id = m.billetera_id where t.tipo = 'DESEMBOLSO' and b.usuario_id = ?""",
-                Integer.class, ana.id().valor())).isEqualTo(1);
-        assertThat(jdbc.queryForObject("select count(*) from evaluacion.historial_crediticio where usuario_id = ?",
                 Integer.class, ana.id().valor())).isEqualTo(1);
 
         assertThat(err(originacion.solicitar(ana.id(), Dinero.de("500"), 8, Destino.OTRO, true)))

@@ -11,7 +11,7 @@ import com.projects.kapikua_api.credito.dto.HojaResumen;
 import com.projects.kapikua_api.credito.dto.InvitacionAval;
 import com.projects.kapikua_api.credito.dto.ResultadoSolicitud;
 import com.projects.kapikua_api.credito.dto.SolicitudCreditoForm;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioAutenticado;

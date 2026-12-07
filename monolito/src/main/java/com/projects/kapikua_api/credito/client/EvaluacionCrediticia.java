@@ -1,9 +1,9 @@
 package com.projects.kapikua_api.credito.client;
 
 import com.projects.kapikua_api.credito.error.ErrorCredito;
-import com.projects.kapikua_api.evaluacion.application.port.in.ConsultarEvaluacionUseCase.NivelCliente;
-import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.NivelCliente;
+import com.projects.kapikua_api.credito.dto.ResultadoEvaluacion;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;

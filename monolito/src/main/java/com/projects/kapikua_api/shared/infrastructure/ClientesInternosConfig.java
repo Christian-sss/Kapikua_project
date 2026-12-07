@@ -33,6 +33,14 @@ class ClientesInternosConfig {
         return new ParametrosCliente(clienteCumplimiento, clock);
     }
 
+    /** Evaluación crediticia (nivel, evaluación de solicitudes y de avales): evaluacion-service. */
+    @Bean
+    @Qualifier("evaluacion")
+    ClienteInterno clienteEvaluacion(@Value("${kapikua.evaluacion.url}") String url,
+                                     @Value("${kapikua.interno.token}") String token) {
+        return new ClienteInterno(url, token);
+    }
+
     @Bean
     @Qualifier("identidad")
     ClienteInterno clienteIdentidad(@Value("${kapikua.identidad.url}") String url,

@@ -15,12 +15,17 @@ spring:
               uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
               predicates:
                 - Path=/,/inicio,/login,/registro,/logout,/admin
+            # Fase 5: evaluacion-service atiende la página del nivel crediticio (/nivel, como antes) y /evaluacion/**.
+            - id: evaluacion
+              uri: ${KAPIKUA_EVALUACION_URL:http://localhost:8083}
+              predicates:
+                - Path=/nivel,/evaluacion/**
             # Fase 3: cumplimiento-service atiende reclamos y administración (alertas, reclamos, reportes).
             - id: cumplimiento
               uri: ${KAPIKUA_CUMPLIMIENTO_URL:http://localhost:8085}
               predicates:
                 - Path=/admin/**,/reclamos/**
-            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 4 a 7).
+            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 6 y 7).
             - id: monolito
               uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
               predicates:

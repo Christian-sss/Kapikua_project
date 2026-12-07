@@ -15,7 +15,7 @@ import com.projects.kapikua_api.credito.dto.PanelCredito;
 import com.projects.kapikua_api.credito.model.Aval;
 import com.projects.kapikua_api.credito.model.Oferta;
 import com.projects.kapikua_api.credito.model.Prestamo;
-import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
+import com.projects.kapikua_api.credito.dto.ResultadoEvaluacion;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;

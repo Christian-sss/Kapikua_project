@@ -12,7 +12,7 @@ import com.projects.kapikua_api.credito.service.OriginacionService;
 import com.projects.kapikua_api.credito.dto.DetallePrestamo;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.model.ModalidadPago;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -166,9 +166,7 @@ class CobranzaIntegracionTest {
 
         cobranza.ejecutarCobroDiario(v1.plusDays(15));
         assertThat(estadoAval(e.prestamoId())).isEqualTo("ACTIVADO");
-        // RN-26: un atraso de 9 a 30 días baja un nivel, del 1 al 0.
-        assertThat(jdbc.queryForObject("select nivel from evaluacion.historial_crediticio where usuario_id = ?",
-                Integer.class, e.ana().id().valor())).isEqualTo(0);
+        // RN-26 (un atraso de 9 a 30 días baja un nivel) lo aplica evaluacion-service al recibir AtrasoDetectado.
 
         var vencido = prestamo(e.ana().id()).vencido();
         leCompran(e.luis(), "3000");
@@ -219,8 +217,6 @@ class CobranzaIntegracionTest {
                 select a.estado from credito.aval a join credito.prestamo p on p.oferta_id = a.oferta_id
                 where p.id = ? and a.estado in ('LIBERADO', 'ACEPTADO')""", String.class, e.prestamoId()))
                 .isEqualTo("LIBERADO");
-        assertThat(jdbc.queryForObject("select nivel from evaluacion.historial_crediticio where usuario_id = ?",
-                Integer.class, e.ana().id().valor())).isEqualTo(2);
         assertThat(apartado(e.ana().id())).isEqualByComparingTo("0");
         assertThat(consultar.panel(e.luis().id()).garantias()).isEmpty();
     }

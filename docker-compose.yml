@@ -44,6 +44,7 @@ services:
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
+      KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
       RABBITMQ_HOST: rabbitmq
     depends_on:
       postgres:
@@ -67,6 +68,32 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_MONOLITO_URL: http://monolito:8090
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # Fase 5: evaluación crediticia (score, reglas, nivel 0 a 4, evaluación del aval) e historial. Solo se entra por el gateway.
+  evaluacion-service:
+    build:
+      context: .
+      args:
+        MODULO: evaluacion-service
+    expose:
+      - "8083"
+    environment:
+      PORT: "8083"
+      KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_evaluacion
+      KAPIKUA_DB_USUARIO: kapikua_evaluacion
+      KAPIKUA_DB_CLAVE: kapikua_evaluacion
+      KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+      KAPIKUA_COOKIE_SEGURA: "false"
+      KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
+      KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_MONOLITO_URL: http://monolito:8090
       RABBITMQ_HOST: rabbitmq
     depends_on:
@@ -101,7 +128,7 @@ services:
         condition: service_healthy
 
   # Único puerto expuesto (8080). / /inicio /login /registro /logout y /admin van a identidad-service; /admin/** y
-  # /reclamos/** a cumplimiento-service; lo demás, al monolito.
+  # /reclamos/** a cumplimiento-service; /nivel y /evaluacion/** a evaluacion-service; lo demás, al monolito.
   gateway:
     build:
       context: .
@@ -114,10 +141,12 @@ services:
       KAPIKUA_MONOLITO_URL: http://monolito:8090
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
+      KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
     depends_on:
       - monolito
       - cumplimiento-service
       - identidad-service
+      - evaluacion-service
 
 volumes:
   pgdata:

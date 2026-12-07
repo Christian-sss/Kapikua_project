@@ -1,6 +1,6 @@
 package com.projects.kapikua_api.credito.dto;
 
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
+import com.projects.kapikua_api.credito.dto.Destino;
 import com.projects.kapikua_api.shared.Dinero;
 import jakarta.validation.constraints.*;
 

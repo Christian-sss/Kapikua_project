@@ -7,12 +7,6 @@ import com.projects.kapikua_api.credito.client.ClientesCredito;
 import com.projects.kapikua_api.credito.client.EvaluacionCrediticia;
 import com.projects.kapikua_api.credito.client.OperacionesBilletera;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
-import com.projects.kapikua_api.evaluacion.application.port.in.ConsultarEvaluacionUseCase;
-import com.projects.kapikua_api.evaluacion.application.port.in.ConsultarEvaluacionUseCase.NivelCliente;
-import com.projects.kapikua_api.evaluacion.application.port.in.EvaluarSolicitudUseCase;
-import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
-import com.projects.kapikua_api.evaluacion.domain.model.Destino;
-import com.projects.kapikua_api.evaluacion.domain.model.SolicitudCredito;
 import com.projects.kapikua_api.shared.identidad.DatosIdentidad;
 import com.projects.kapikua_api.shared.identidad.ClienteIdentidad;
 import com.projects.kapikua_api.shared.identidad.TipoConsentimiento;
@@ -22,38 +16,6 @@ import com.projects.kapikua_api.shared.UsuarioId;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
-
-@Component
-class EvaluacionCrediticiaAdapter implements EvaluacionCrediticia {
-    private final EvaluarSolicitudUseCase evaluar;
-    private final ConsultarEvaluacionUseCase consultar;
-
-    EvaluacionCrediticiaAdapter(EvaluarSolicitudUseCase evaluar, ConsultarEvaluacionUseCase consultar) {
-        this.evaluar = evaluar;
-        this.consultar = consultar;
-    }
-
-    @Override
-    public Result<ResultadoEvaluacion, ErrorCredito> evaluar(UsuarioId usuarioId, Dinero monto, int cuotas, Destino destino) {
-        return evaluar.evaluar(usuarioId, new SolicitudCredito(monto, cuotas, destino))
-                .mapErr(e -> new ErrorCredito.NoSePudoEvaluar(e.mensaje()));
-    }
-
-    @Override
-    public Result<Void, ErrorCredito> evaluarAval(UsuarioId avalId) {
-        return evaluar.evaluarAval(avalId).esOk() ? Result.ok() : Result.err(new ErrorCredito.AvalNoCalifica());
-    }
-
-    @Override
-    public Optional<ResultadoEvaluacion> evaluacion(Long evaluacionId) {
-        return consultar.porId(evaluacionId);
-    }
-
-    @Override
-    public Result<NivelCliente, ErrorCredito> nivel(UsuarioId usuarioId) {
-        return consultar.nivel(usuarioId).mapErr(e -> new ErrorCredito.NoSePudoEvaluar(e.mensaje()));
-    }
-}
 
 @Component
 class OperacionesBilleteraAdapter implements OperacionesBilletera {

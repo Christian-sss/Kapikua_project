@@ -5,7 +5,7 @@ import com.projects.kapikua_api.credito.repository.OfertaRepository;
 import com.projects.kapikua_api.credito.model.ReglasCredito;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.model.Oferta;
-import com.projects.kapikua_api.evaluacion.application.port.in.ResultadoEvaluacion;
+import com.projects.kapikua_api.credito.dto.ResultadoEvaluacion;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.puerto.EjecutorTransaccional;

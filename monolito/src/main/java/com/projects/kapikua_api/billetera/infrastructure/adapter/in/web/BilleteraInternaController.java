@@ -2,6 +2,7 @@ package com.projects.kapikua_api.billetera.infrastructure.adapter.in.web;
 
 import com.projects.kapikua_api.billetera.application.port.in.ConciliarUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.ConsultarBilleteraUseCase;
+import com.projects.kapikua_api.billetera.application.port.in.ConsultarCobrosUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.EstadoBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.OperacionTitular;
 import com.projects.kapikua_api.billetera.application.port.in.SupervisionBilleteraUseCase;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -26,7 +28,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * API interna de billetera para cumplimiento-service (X-Internal-Token; el gateway no la expone). Es el mismo
+ * API interna de billetera para cumplimiento, identidad y evaluación (X-Internal-Token; el gateway no la expone). Es el mismo
  * contenido de {@link SupervisionBilleteraUseCase}, {@link EstadoBilleteraUseCase} y {@link ConciliarUseCase}, por REST.
  */
 @RestController
@@ -39,20 +41,25 @@ class BilleteraInternaController {
 
     record Registrado(boolean registrado) {}
 
+    record Cobros(int semanas, BigDecimal totalCobrado, int semanasConCobros, int cantidadCobros,
+                  int pagadoresDistintos, long diasAntiguedad) {}
+
     private final SupervisionBilleteraUseCase supervision;
     private final EstadoBilleteraUseCase estado;
     private final ConciliarUseCase conciliacion;
     private final ConsultarBilleteraUseCase consulta;
+    private final ConsultarCobrosUseCase cobros;
     private final TransactionTemplate transaccion;
     private final Clock clock;
 
     BilleteraInternaController(SupervisionBilleteraUseCase supervision, EstadoBilleteraUseCase estado,
                                ConciliarUseCase conciliacion, ConsultarBilleteraUseCase consulta,
-                               TransactionTemplate transaccion, Clock clock) {
+                               ConsultarCobrosUseCase cobros, TransactionTemplate transaccion, Clock clock) {
         this.supervision = supervision;
         this.estado = estado;
         this.conciliacion = conciliacion;
         this.consulta = consulta;
+        this.cobros = cobros;
         this.transaccion = transaccion;
         this.clock = clock;
     }
@@ -61,6 +68,17 @@ class BilleteraInternaController {
     @GetMapping("/internal/billeteras/celulares/{celular}")
     Registrado celularRegistrado(@PathVariable String celular) {
         return new Registrado(consulta.celularRegistrado(celular));
+    }
+
+    /** Evaluación pide los cobros recibidos por el cliente en las últimas {@code semanas} (404: sin billetera). */
+    @GetMapping("/internal/billeteras/usuarios/{usuarioId}/cobros")
+    ResponseEntity<Cobros> cobros(@PathVariable Long usuarioId,
+                                  @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+                                  @RequestParam int semanas) {
+        return cobros.cobros(new UsuarioId(usuarioId), fecha, semanas)
+                .map(r -> ResponseEntity.ok(new Cobros(r.semanas(), r.totalCobrado().valor(), r.semanasConCobros(),
+                        r.cantidadCobros(), r.pagadoresDistintos(), r.diasAntiguedad())))
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @GetMapping("/internal/billeteras/{id}/titular")

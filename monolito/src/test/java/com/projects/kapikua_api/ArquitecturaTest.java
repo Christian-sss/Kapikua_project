@@ -1,8 +1,6 @@
 package com.projects.kapikua_api;
 
-import com.projects.kapikua_api.evaluacion.domain.model.Evaluacion;
 import com.projects.kapikua_api.shared.ErrorDominio;
-import com.projects.kapikua_api.shared.domain.EventoDominio;
 import com.tngtech.archunit.core.domain.Dependency;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.importer.ImportOption;
@@ -20,7 +18,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.classes;
-import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.methods;
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 import static com.tngtech.archunit.library.Architectures.layeredArchitecture;
 import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.slices;
@@ -28,21 +25,17 @@ import static com.tngtech.archunit.library.dependencies.SlicesRuleDefinition.sli
 @AnalyzeClasses(packages = "com.projects.kapikua_api", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArquitecturaTest {
     private static final String RAIZ = "com.projects.kapikua_api.";
-    private static final Set<String> CONTEXTOS = Set.of("identidad", "billetera", "evaluacion", "credito", "cumplimiento", "administracion");
+    private static final Set<String> CONTEXTOS = Set.of("identidad", "billetera", "credito", "cumplimiento", "administracion");
 
     /**
      * Identidad, Cumplimiento y Créditos siguen una arquitectura n-tier (controller, service, repository,
      * entity/model, client, dto, error...) en lugar de la hexagonal: las reglas sobre domain/application/infrastructure
-     * no les aplican. Evaluación, el subdominio núcleo, y Billetera siguen la arquitectura hexagonal.
+     * no les aplican. Billetera sigue la arquitectura hexagonal (Evaluación, también hexagonal, ya es otro servicio).
      */
     private static final String IDENTIDAD = "..kapikua_api.identidad.";
     private static final String CUMPLIMIENTO = "..kapikua_api.cumplimiento.";
     private static final String BILLETERA = "..kapikua_api.billetera.";
     private static final String CREDITO = "..kapikua_api.credito.";
-
-    private static final Set<String> LENGUAJE_PUBLICADO = Set.of(
-            RAIZ + "evaluacion.domain.model.Destino",
-            RAIZ + "evaluacion.domain.model.CondicionesSugeridas");
 
     @ArchTest
     static final ArchRule capasHexagonales = layeredArchitecture()
@@ -92,9 +85,8 @@ class ArquitecturaTest {
     static final ArchRule aplicacionUsaPuertosDeOtros = classes()
             .that().resideInAPackage("..kapikua_api.*.application..")
             .should(soloDependerDe("su propio contexto, el kernel compartido o los puertos de entrada de otro contexto",
-                    (origen, destino) -> destino.getPackageName().contains(".application.port.in")
-                            || LENGUAJE_PUBLICADO.contains(destino.getName())))
-            .because("un contexto pide algo a otro solo por sus casos de uso (o por el lenguaje publicado)");
+                    (origen, destino) -> destino.getPackageName().contains(".application.port.in")))
+            .because("un contexto pide algo a otro solo por sus casos de uso");
 
     @ArchTest
     static final ArchRule eventosDeDominioNoSalenDelContexto = classes()
@@ -121,6 +113,11 @@ class ArquitecturaTest {
             .because("el kernel compartido no conoce a ningún contexto");
 
     @ArchTest
+    static final ArchRule nadaDeEvaluacionService = noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage("..kapikua_api.evaluacion..")
+            .because("evaluación salió a su servicio: créditos le habla por REST interno (EvaluacionCliente) y con sus propios DTO");
+
+    @ArchTest
     static final ArchRule nadaDeCumplimientoService = noClasses()
             .should().dependOnClassesThat().resideInAnyPackage("..kapikua_api.cumplimiento..")
             .because("cumplimiento salió a su servicio: el monolito le habla por REST interno y RabbitMQ");
@@ -136,28 +133,10 @@ class ArquitecturaTest {
             .should().beFreeOfCycles();
 
     @ArchTest
-    static final ArchRule eventosDeDominio = classes()
-            .that().implement(EventoDominio.class)
-            .should().resideInAPackage("..domain.event..")
-            .andShould().beRecords();
-
-    @ArchTest
-    static final ArchRule paqueteDeEventos = classes()
-            .that().resideInAPackage("..domain.event..")
-            .should().implement(EventoDominio.class);
-
-    @ArchTest
     static final ArchRule erroresDeDominio = classes()
             .that().resideInAPackage("..domain.error..")
             .should().beAssignableTo(ErrorDominio.class)
             .because("los errores de negocio viajan en Result, no como excepciones");
-
-    @ArchTest
-    static final ArchRule soloLasEstrategiasCreanEvaluaciones = methods()
-            .that().areDeclaredIn(Evaluacion.class)
-            .and().haveNameMatching("apto|aptoConAjuste|noApto")
-            .should().onlyBeCalled().byClassesThat().implement(RAIZ + "evaluacion.domain.service.EstrategiaRecomendacion")
-            .because("la estrategia seleccionada construye el resultado de la evaluación");
 
     @ArchTest
     static final ArchRule entidadesJpaEnPersistencia = classes()
