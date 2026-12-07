@@ -24,7 +24,7 @@ class BloqueoInternoFilterTest {
     }
 
     @Test
-    void respondeNotFoundYNoLlegaAlMonolitoEnRutasInternas() {
+    void respondeNotFoundYNoLlegaAServiciosEnRutasInternas() {
         assertThat(ejecutar("/internal/desembolsos")).isEqualTo(new Resultado(HttpStatus.NOT_FOUND, false));
         assertThat(ejecutar("/internal")).isEqualTo(new Resultado(HttpStatus.NOT_FOUND, false));
     }

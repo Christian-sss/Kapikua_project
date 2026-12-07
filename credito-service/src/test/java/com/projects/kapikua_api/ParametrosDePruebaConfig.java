@@ -16,7 +16,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * En producción los parámetros vienen de cumplimiento-service por REST. Las pruebas de integración del monolito no
+ * En producción los parámetros vienen de cumplimiento-service por REST. Las pruebas de integración de credito-service no
  * levantan ese servicio: leen los mismos parámetros de la tabla que deja el script base en la base de prueba.
  */
 @Configuration

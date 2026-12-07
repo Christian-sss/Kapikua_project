@@ -11,7 +11,7 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Date;
 
-/** Emite tokens como lo hace identidad, para probar los filtros sin depender del monolito. */
+/** Emite tokens como lo hace identidad, para probar los filtros sin depender de otro servicio. */
 final class TokensDePrueba {
     static final String SECRETO = "secreto-de-prueba-con-mas-de-32-caracteres!";
     static final Instant AHORA = Instant.parse("2026-12-06T12:00:00Z");

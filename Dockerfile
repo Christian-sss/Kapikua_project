@@ -1,4 +1,4 @@
-# Construye cualquier módulo ejecutable: docker build --build-arg MODULO=monolito|gateway|cumplimiento-service|identidad-service|evaluacion-service|billetera-service|credito-service .
+# Construye cualquier módulo ejecutable: docker build --build-arg MODULO=gateway|cumplimiento-service|identidad-service|evaluacion-service|billetera-service|credito-service .
 FROM maven:3.9-eclipse-temurin-21 AS construccion
 ARG MODULO
 WORKDIR /app
@@ -9,7 +9,6 @@ COPY identidad-service/pom.xml identidad-service/
 COPY evaluacion-service/pom.xml evaluacion-service/
 COPY billetera-service/pom.xml billetera-service/
 COPY credito-service/pom.xml credito-service/
-COPY monolito/pom.xml monolito/
 COPY gateway/pom.xml gateway/
 RUN mvn -q -B -pl ${MODULO} -am dependency:go-offline
 COPY kapikua-common/src kapikua-common/src
@@ -18,7 +17,6 @@ COPY identidad-service/src identidad-service/src
 COPY evaluacion-service/src evaluacion-service/src
 COPY billetera-service/src billetera-service/src
 COPY credito-service/src credito-service/src
-COPY monolito/src monolito/src
 COPY gateway/src gateway/src
 RUN mvn -q -B -pl ${MODULO} -am -DskipTests -Djacoco.skip=true package
 

@@ -19,7 +19,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * En producción créditos opera la billetera por REST en billetera-service (BilleteraCliente). Las pruebas de
- * integración del monolito no levantan ese servicio: este doble hace lo mismo, con las mismas reglas que importan a
+ * integración de credito-service no levantan ese servicio: este doble hace lo mismo, con las mismas reglas que importan a
  * créditos (saldo disponible, saldo máximo, idempotencia por la referencia, retención activa), sobre las tablas
  * {@code billetera.*} que el script base deja en la base de prueba. La conducta real de billetera se prueba en
  * billetera-service.

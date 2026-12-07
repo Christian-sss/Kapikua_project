@@ -37,10 +37,17 @@ spring:
               uri: ${KAPIKUA_CREDITO_URL:http://localhost:8084}
               predicates:
                 - Path=/credito,/credito/**
-            # Lo demás va al monolito, que desde la fase 7 solo sirve los archivos estáticos (css, js, imágenes).
-            - id: monolito
-              uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
+            # Fase 8: los archivos estáticos compartidos (css, js, imágenes) los sirve identidad-service.
+            - id: estaticos
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/css/**,/js/**
+            # Ruta por defecto: cualquier otra dirección lleva a /inicio, en identidad-service.
+            - id: por-defecto
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
               predicates:
                 - Path=/**
+              filters:
+                - RedirectTo=302, /inicio
 server:
   port: ${PORT:8080}

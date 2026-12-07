@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 
 /**
  * En producción los usuarios, consentimientos y códigos de un solo uso viven en identidad-service. Las pruebas de
- * integración del monolito no lo levantan: leen y escriben la tabla {@code identidad.usuario} que deja el script base en
+ * integración de credito-service no lo levantan: leen y escriben la tabla {@code identidad.usuario} que deja el script base en
  * la base de prueba y generan los códigos en memoria. La conducta real de identidad se prueba en su propio módulo.
  */
 @Configuration

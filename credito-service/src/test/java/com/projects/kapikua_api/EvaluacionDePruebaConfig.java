@@ -30,7 +30,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 /**
  * En producción la evaluación crediticia vive en evaluacion-service y créditos le habla por REST. Las pruebas de
- * integración del monolito no lo levantan: este doble aplica la política de forma simplificada sobre los datos de la
+ * integración de credito-service no lo levantan: este doble aplica la política de forma simplificada sobre los datos de la
  * base de prueba (cobros de billetera, historial en {@code evaluacion.historial_crediticio} y parámetros). El score, la
  * Central de Riesgos y la escalera real se prueban en el módulo evaluacion-service.
  *

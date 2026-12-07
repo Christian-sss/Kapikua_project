@@ -10,7 +10,7 @@ services:
     ports:
       - "5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d kapikua_monolito"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d kapikua_identidad"]
       interval: 5s
       timeout: 3s
       retries: 20
@@ -25,18 +25,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-
-  # Desde la fase 7 el monolito (puerto 8090, no expuesto) solo sirve los archivos estáticos compartidos por la ruta por
-  # defecto del gateway: no usa base ni RabbitMQ. Se retira en la fase 8.
-  monolito:
-    build:
-      context: .
-      args:
-        MODULO: monolito
-    expose:
-      - "8090"
-    environment:
-      PORT: "8090"
 
   # Fase 7: créditos (CU-07 a CU-13), saga del desembolso, cobranza programada y Financiera simulada. Solo se entra
   # por el gateway.
@@ -172,8 +160,8 @@ services:
 
   # Único puerto expuesto (8080). / /inicio /login /registro /logout y /admin van a identidad-service; /admin/** y
   # /reclamos/** a cumplimiento-service; /nivel y /evaluacion/** a evaluacion-service; /billetera/** (con el SSE),
-  # /simulador/** y /notificaciones/** a billetera-service; /credito/** (con el SSE) a credito-service; lo demás (los
-  # archivos estáticos), al monolito.
+  # /simulador/** y /notificaciones/** a billetera-service; /credito/** (con el SSE) a credito-service; los estáticos
+  # (/css, /js) los sirve identidad-service y cualquier otra ruta redirige a /inicio.
   gateway:
     build:
       context: .
@@ -183,14 +171,12 @@ services:
       - "8080:8080"
     environment:
       PORT: "8080"
-      KAPIKUA_MONOLITO_URL: http://monolito:8090
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
       KAPIKUA_BILLETERA_URL: http://billetera-service:8082
       KAPIKUA_CREDITO_URL: http://credito-service:8084
     depends_on:
-      - monolito
       - billetera-service
       - credito-service
       - cumplimiento-service

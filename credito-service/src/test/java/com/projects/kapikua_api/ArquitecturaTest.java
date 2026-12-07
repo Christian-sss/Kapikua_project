@@ -93,7 +93,7 @@ class ArquitecturaTest {
             .whereLayer("Evento").mayNotBeAccessedByAnyLayer()
             .whereLayer("Servicio").mayOnlyBeAccessedByLayers("Controlador", "Programado", "Evento")
             // AvalesInternosController (consulta interna de identidad, RN-39) lee el repositorio directamente, como en
-            // el monolito.
+            // el servicio original.
             .whereLayer("Repositorio").mayOnlyBeAccessedByLayers("Servicio", "Controlador")
             .because("créditos es n-tier: la saga del desembolso y la cobranza viven en service; la tarea programada "
                     + "y los oyentes de eventos solo llaman a service");
