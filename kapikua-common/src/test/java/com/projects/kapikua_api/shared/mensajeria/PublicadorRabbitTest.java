@@ -81,4 +81,15 @@ class PublicadorRabbitTest {
             assertThat(l.fecha().toInstant()).isEqualTo(evento.fecha().toInstant());
         });
     }
+
+    @Test
+    void siRabbitNoRespondeLaFallaNoSubeAQuienPublicaPorqueLaOperacionYaQuedoConfirmada() {
+        org.mockito.Mockito.doThrow(new org.springframework.amqp.AmqpConnectException(new java.io.IOException("sin broker")))
+                .when(plantilla).convertAndSend(org.mockito.ArgumentMatchers.anyString(),
+                        org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.<Object>any());
+
+        publicador.publicar(evento);   // no lanza
+
+        verify(plantilla).convertAndSend("kapikua.eventos", "UsuarioRegistrado", (Object) evento);
+    }
 }

@@ -17,6 +17,7 @@
 
     <modules>
         <module>kapikua-common</module>
+        <module>cumplimiento-service</module>
         <module>monolito</module>
         <module>gateway</module>
     </modules>

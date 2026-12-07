@@ -1,6 +1,7 @@
 package com.projects.kapikua_api.shared.cliente;
 
 import com.projects.kapikua_api.shared.Result;
+import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
@@ -45,8 +46,16 @@ public class ClienteInterno {
         return ejecutar(() -> cliente.get().uri(uri, variables).retrieve().body(tipo));
     }
 
+    public <T> Result<T, ErrorInterno> get(String uri, ParameterizedTypeReference<T> tipo, Object... variables) {
+        return ejecutar(() -> cliente.get().uri(uri, variables).retrieve().body(tipo));
+    }
+
     public <T> Result<T, ErrorInterno> post(String uri, Object cuerpo, Class<T> tipo, Object... variables) {
-        return ejecutar(() -> cliente.post().uri(uri, variables).body(cuerpo).retrieve().body(tipo));
+        return ejecutar(() -> {
+            var peticion = cliente.post().uri(uri, variables);
+            if (cuerpo != null) peticion.body(cuerpo);
+            return peticion.retrieve().body(tipo);
+        });
     }
 
     private static <T> Result<T, ErrorInterno> ejecutar(Supplier<T> llamada) {

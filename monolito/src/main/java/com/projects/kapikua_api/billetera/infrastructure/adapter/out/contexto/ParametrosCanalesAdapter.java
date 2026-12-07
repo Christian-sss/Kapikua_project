@@ -2,8 +2,8 @@ package com.projects.kapikua_api.billetera.infrastructure.adapter.out.contexto;
 
 import com.projects.kapikua_api.billetera.application.port.out.ParametrosCanales;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
-import com.projects.kapikua_api.cumplimiento.error.ParametroError;
-import com.projects.kapikua_api.cumplimiento.service.ParametroService;
+import com.projects.kapikua_api.shared.parametros.ParametroError;
+import com.projects.kapikua_api.shared.parametros.ParametrosCliente;
 import com.projects.kapikua_api.shared.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -17,9 +17,9 @@ import java.time.LocalDate;
 class ParametrosCanalesAdapter implements ParametrosCanales {
     private static final Logger log = LoggerFactory.getLogger(ParametrosCanalesAdapter.class);
 
-    private final ParametroService parametros;
+    private final ParametrosCliente parametros;
 
-    ParametrosCanalesAdapter(ParametroService parametros) {
+    ParametrosCanalesAdapter(ParametrosCliente parametros) {
         this.parametros = parametros;
     }
 

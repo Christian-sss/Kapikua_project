@@ -9,7 +9,12 @@ spring:
           default-filters:
             - PreserveHostHeader
           routes:
-            # Fase 2: todo va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 3 a 7).
+            # Fase 3: cumplimiento-service atiende reclamos y administración (alertas, reclamos, reportes).
+            - id: cumplimiento
+              uri: ${KAPIKUA_CUMPLIMIENTO_URL:http://localhost:8085}
+              predicates:
+                - Path=/admin/**,/reclamos/**
+            # Lo demás va al monolito. Cada servicio extraído agrega su ruta ANTES de esta (fases 4 a 7).
             - id: monolito
               uri: ${KAPIKUA_MONOLITO_URL:http://localhost:8090}
               predicates:

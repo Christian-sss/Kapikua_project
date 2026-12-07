@@ -4,8 +4,8 @@ import com.projects.kapikua_api.billetera.application.port.out.ParametrosTopes;
 
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.billetera.domain.model.Topes;
-import com.projects.kapikua_api.cumplimiento.error.ParametroError;
-import com.projects.kapikua_api.cumplimiento.service.ParametroService;
+import com.projects.kapikua_api.shared.parametros.ParametroError;
+import com.projects.kapikua_api.shared.parametros.ParametrosCliente;
 import com.projects.kapikua_api.shared.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -23,9 +23,9 @@ class ParametrosTopesAdapter implements ParametrosTopes {
     private static final List<String> CODIGOS = List.of(
             "UIT", "TOPE_OPERACION_UIT", "TOPE_SALDO_UIT", "TOPE_PAGOS_MES_UIT", "TOPE_RECARGAS_MES_UIT");
 
-    private final ParametroService parametros;
+    private final ParametrosCliente parametros;
 
-    ParametrosTopesAdapter(ParametroService parametros) {
+    ParametrosTopesAdapter(ParametrosCliente parametros) {
         this.parametros = parametros;
     }
 

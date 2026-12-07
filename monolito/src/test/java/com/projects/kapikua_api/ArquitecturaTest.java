@@ -121,6 +121,11 @@ class ArquitecturaTest {
             .because("el kernel compartido no conoce a ningún contexto");
 
     @ArchTest
+    static final ArchRule nadaDeCumplimientoService = noClasses()
+            .should().dependOnClassesThat().resideInAnyPackage("..kapikua_api.cumplimiento..")
+            .because("cumplimiento salió a su servicio: el monolito le habla por REST interno y RabbitMQ");
+
+    @ArchTest
     static final ArchRule sinCiclosEntreModelos = slices()
             .matching("..kapikua_api.(*).domain..")
             .should().beFreeOfCycles();

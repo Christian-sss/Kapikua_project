@@ -2,17 +2,19 @@ package com.projects.kapikua_api.credito.service;
 
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.model.ReglasCredito;
-import com.projects.kapikua_api.cumplimiento.service.ParametroService;
+import com.projects.kapikua_api.shared.parametros.ParametrosCliente;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 /** Arma las reglas de la política de crédito con los parámetros vigentes de Cumplimiento. */
 @Service
@@ -22,14 +24,20 @@ public class ReglasCreditoService {
             "MAX_AVALES_SOLICITUD", "CUOTA_MINIMA", "UIT", "TOPE_OPERACION_UIT", "TASA_MORATORIA_MAX",
             "DIAS_AVISO_AVAL", "DIAS_ACTIVACION_AVAL", "RETENCION_MAX_AVAL");
 
-    private final ParametroService parametros;
+    private final ParametrosCliente parametros;
 
-    public ReglasCreditoService(ParametroService parametros) {
+    public ReglasCreditoService(ParametrosCliente parametros) {
         this.parametros = parametros;
     }
 
     public Result<ReglasCredito, ErrorCredito> vigentes(LocalDate fecha) {
-        var v = parametros.vigentes(fecha);
+        Map<String, BigDecimal> v;
+        try {
+            v = parametros.vigentes(fecha);
+        } catch (IllegalStateException sinParametros) {
+            log.error("Sin parámetros vigentes al {}: {}", fecha, sinParametros.getMessage());
+            return Result.err(new ErrorCredito.ParametrosNoDisponibles());
+        }
         var faltan = CODIGOS.stream().filter(c -> !v.containsKey(c)).toList();
         if (!faltan.isEmpty()) {
             log.error("Configuración incompleta al {}: faltan los parámetros vigentes {}", fecha, faltan);

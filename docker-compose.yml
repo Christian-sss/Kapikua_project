@@ -42,11 +42,39 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
+      RABBITMQ_HOST: rabbitmq
     depends_on:
       postgres:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
 
-  # Único puerto expuesto (8080). Fase 2: enruta todo al monolito.
+  # Fase 3: alertas, reclamos, parámetros y reportes. Solo se entra por el gateway.
+  cumplimiento-service:
+    build:
+      context: .
+      args:
+        MODULO: cumplimiento-service
+    expose:
+      - "8085"
+    environment:
+      PORT: "8085"
+      KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_cumplimiento
+      KAPIKUA_DB_USUARIO: kapikua_cumplimiento
+      KAPIKUA_DB_CLAVE: kapikua_cumplimiento
+      KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+      KAPIKUA_COOKIE_SEGURA: "false"
+      KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_MONOLITO_URL: http://monolito:8090
+      RABBITMQ_HOST: rabbitmq
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  # Único puerto expuesto (8080). /admin/** y /reclamos/** van a cumplimiento-service; lo demás, al monolito.
   gateway:
     build:
       context: .
@@ -57,8 +85,10 @@ services:
     environment:
       PORT: "8080"
       KAPIKUA_MONOLITO_URL: http://monolito:8090
+      KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
     depends_on:
       - monolito
+      - cumplimiento-service
 
 volumes:
   pgdata:

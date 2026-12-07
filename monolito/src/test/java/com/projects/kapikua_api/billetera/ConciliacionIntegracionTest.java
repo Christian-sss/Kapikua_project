@@ -16,11 +16,15 @@ import com.projects.kapikua_api.identidad.service.RegistroService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
+import com.projects.kapikua_api.shared.evento.DiferenciaConciliacion;
+import com.projects.kapikua_api.shared.evento.TransaccionRegistrada;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.event.ApplicationEvents;
+import org.springframework.test.context.event.RecordApplicationEvents;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
@@ -36,11 +40,13 @@ import java.util.concurrent.ThreadLocalRandom;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * CU-19: la conciliación diaria corrige lo que no llegó por notificación y deja cada diferencia como alerta; RN-38
- * alerta cuando casi todo lo recargado se retira enseguida; el reporte de conciliación muestra el resultado.
+ * CU-19: la conciliación diaria corrige lo que no llegó por notificación y publica cada diferencia como evento
+ * (cumplimiento-service la convierte en alerta); un retiro publica su transacción (con ella cumplimiento aplica RN-38);
+ * los datos del reporte de conciliación salen de las recargas y retiros.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
         properties = "kapikua.despachador.habilitado=false")
+@RecordApplicationEvents
 @EnabledIfEnvironmentVariable(named = "KAPIKUA_DB_PRUEBAS", matches = "jdbc:postgresql:.+")
 class ConciliacionIntegracionTest {
     @DynamicPropertySource
@@ -59,6 +65,7 @@ class ConciliacionIntegracionTest {
     @Autowired CanalRecargaSimulado red;
     @Autowired CanalRetiroSimulado banco;
     @Autowired ReportesConsulta reportes;
+    @Autowired ApplicationEvents eventos;
     @Autowired JdbcTemplate jdbc;
     @Autowired Clock clock;
 
@@ -94,8 +101,9 @@ class ConciliacionIntegracionTest {
         return jdbc.queryForMap("select * from billetera." + tabla + " where id = ?", id);
     }
 
-    private List<Map<String, Object>> alertas(String referencia) {
-        return jdbc.queryForList("select * from cumplimiento.alerta where referencia = ?", referencia);
+    /** Las diferencias publicadas con esa referencia: cumplimiento-service las guarda como alertas. */
+    private List<DiferenciaConciliacion> alertas(String referencia) {
+        return eventos.stream(DiferenciaConciliacion.class).filter(d -> referencia.equals(d.referencia())).toList();
     }
 
     private Long recargaPagadaSinNotificar(UsuarioId u, String monto) {
@@ -129,20 +137,19 @@ class ConciliacionIntegracionTest {
         assertThat(resumen.revisadas()).isPositive();
         assertThat(fila("recarga", id).get("estado")).isEqualTo("CONFIRMADA");
         assertThat(saldo(u)).isEqualTo(Dinero.de("80"));
-        var alerta = alertas("REC-" + id + sufijo());
-        assertThat(alerta).hasSize(1);
-        assertThat(alerta.getFirst()).containsEntry("regla", "CONCILIACION").containsEntry("estado", "PENDIENTE");
-        assertThat(alerta.getFirst().get("transaccion_id")).isNull();
-        assertThat((String) alerta.getFirst().get("detalle")).contains("sin notificación");
+        var diferencia = alertas("REC-" + id + sufijo());
+        assertThat(diferencia).isNotEmpty();
+        assertThat(diferencia.getFirst().detalle()).contains("sin notificación");
 
         conciliacion.conciliar(hoy());
         assertThat(saldo(u)).as("no se acredita dos veces").isEqualTo(Dinero.de("80"));
-        assertThat(alertas("REC-" + id + sufijo())).as("una alerta por día").hasSize(1);
 
-        var fila = reportes.conciliacion(Periodo.de(hoy().toString(), null, hoy()), "CON_DIFERENCIA").filas().stream()
-                .filter(f -> f.operacion().equals("RECARGA") && f.id().equals(id)).findFirst().orElseThrow();
-        assertThat(fila.estado()).isEqualTo("CONFIRMADA");
-        assertThat(fila.diferencia()).contains("sin notificación");
+        var operacion = reportes.operacionesExternas(Periodo.de(hoy().toString(), null, hoy())).stream()
+                .filter(o -> o.operacion().equals("RECARGA") && o.id().equals(id)).findFirst().orElseThrow();
+        assertThat(operacion.estado()).isEqualTo("CONFIRMADA");
+        assertThat(operacion.abierta()).isFalse();
+        assertThat(operacion.prefijo()).isEqualTo("REC-" + id + "-");
+        assertThat(operacion.dni()).startsWith("****");
     }
 
     @Test
@@ -168,7 +175,7 @@ class ConciliacionIntegracionTest {
             red.simularDisponibilidad(true);
         }
         assertThat(fila("recarga", id).get("estado")).isEqualTo("PENDIENTE");
-        assertThat((String) alertas("REC-" + id + sufijo()).getFirst().get("detalle")).contains("no respondió");
+        assertThat(alertas("REC-" + id + sufijo()).getFirst().detalle()).contains("no respondió");
     }
 
     @Test
@@ -181,7 +188,7 @@ class ConciliacionIntegracionTest {
         conciliacion.conciliar(hoy());
         assertThat(fila("retiro", id).get("estado")).isEqualTo("COMPLETADO");
         assertThat(saldo(u)).isEqualTo(Dinero.de("300"));
-        assertThat((String) alertas("RET-" + id + sufijo()).getFirst().get("detalle")).contains("se completó");
+        assertThat(alertas("RET-" + id + sufijo()).getFirst().detalle()).contains("se completó");
     }
 
     @Test
@@ -197,11 +204,12 @@ class ConciliacionIntegracionTest {
         assertThat(jdbc.queryForObject("select saldo_transito from billetera.billetera where usuario_id = ?",
                 BigDecimal.class, u.valor())).isEqualByComparingTo("0");
         assertThat(saldo(u)).isEqualTo(Dinero.de("500"));
-        assertThat((String) alertas("RET-" + id + sufijo()).getFirst().get("detalle")).contains("RN-37");
+        assertThat(alertas("RET-" + id + sufijo()).getFirst().detalle()).contains("RN-37");
     }
 
+    /** RN-38 se evalúa en cumplimiento-service con este evento; aquí se comprueba que billetera lo publica completo. */
     @Test
-    void rn38RetirarCasiTodoLoRecargadoEn24HorasGeneraAlerta() {
+    void elRetiroCompletadoPublicaSuTransaccionParaQueCumplimientoEvalueRn38() {
         var u = clienteConCuenta();
         recargaPagadaSinNotificar(u, "100");
         conciliacion.conciliar(hoy());
@@ -212,23 +220,11 @@ class ConciliacionIntegracionTest {
         conciliacion.conciliar(hoy());
 
         var tx = (Long) fila("retiro", id).get("transaccion_id");
-        var alerta = alertas("TX-" + tx);
-        assertThat(alerta).hasSize(1);
-        assertThat(alerta.getFirst()).containsEntry("regla", "RECARGA_RETIRO_RAPIDO").containsEntry("transaccion_id", tx);
-        assertThat((String) alerta.getFirst().get("detalle")).contains("S/ 100.00").contains("S/ 95.00");
-    }
-
-    @Test
-    void rn38NoAlertaSiSeRetiraPocoDeLoRecargado() {
-        var u = clienteConCuenta();
-        recargaPagadaSinNotificar(u, "100");
-        conciliacion.conciliar(hoy());
-
-        var id = retiroEnProceso(u, "50");
-        banco.resolver((String) fila("retiro", id).get("referencia"), true, null);
-        conciliacion.conciliar(hoy());
-
-        var tx = (Long) fila("retiro", id).get("transaccion_id");
-        assertThat(alertas("TX-" + tx)).isEmpty();
+        var publicadas = eventos.stream(TransaccionRegistrada.class).filter(e -> tx.equals(e.transaccionId())).toList();
+        assertThat(publicadas).hasSize(1);
+        assertThat(publicadas.getFirst().tipo()).isEqualTo("RETIRO");
+        assertThat(publicadas.getFirst().monto()).isEqualTo(Dinero.de("95"));
+        assertThat(publicadas.getFirst().billeteraOrigenId()).isNotNull();
+        assertThat(publicadas.getFirst().idEvento()).isNotNull();
     }
 }

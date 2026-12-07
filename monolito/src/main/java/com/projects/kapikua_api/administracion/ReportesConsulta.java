@@ -38,11 +38,6 @@ public class ReportesConsulta {
     public record FilaCredito(Long id, String codigo, String dni, String nombre, Dinero monto, BigDecimal tea, int cuotas,
                               String estado, OffsetDateTime desembolso, Dinero porCobrar) {}
 
-    /** CU-19: una recarga o un retiro del período con el resultado de su conciliación. */
-    public record FilaConciliacion(String operacion, Long id, OffsetDateTime fecha, String dni, Dinero monto,
-                                   String referencia, String referenciaExterna, String estado, String resultado,
-                                   String diferencia) {}
-
     public record FilaCuota(Long prestamoId, String dni, int numero, LocalDate vencimiento, Dinero total, Dinero pagado,
                             Dinero moratorio, String estado, LocalDate fechaPago, long diasAtraso) {}
 
@@ -232,68 +227,39 @@ public class ReportesConsulta {
         return reporte(filas, limite, indicadores, graficos);
     }
 
-    public Reporte<FilaConciliacion> conciliacion(Periodo p, String resultado) {
-        return conciliacion(p, resultado, MAX_FILAS);
-    }
+    /** Una recarga o un retiro del período, tal como lo guarda billetera (sin el resultado de la conciliación). */
+    public record OperacionExterna(String operacion, Long id, OffsetDateTime fecha, String dni, Dinero monto,
+                                   String referencia, String referenciaExterna, String estado, boolean abierta,
+                                   String prefijo) {}
 
     /**
-     * CU-19: el resultado se calcula al consultar. Con diferencia, si la conciliación dejó una alerta CONCILIACION con
-     * la referencia de la operación; pendiente, si aún no tiene estado final; conciliada, en otro caso.
+     * CU-19: recargas y retiros del período. El resultado de la conciliación (con diferencia, pendiente o conciliada) lo
+     * calcula cumplimiento-service, que es quien guarda las alertas de conciliación.
      */
-    public Reporte<FilaConciliacion> conciliacion(Periodo p, String resultado, int limite) {
-        var filtro = """
+    public List<OperacionExterna> operacionesExternas(Periodo p) {
+        return jdbc.sql("""
+                select c.operacion, c.id, c.fecha, %s as dni, c.monto, c.referencia, c.referencia_externa, c.estado,
+                       c.abierta, c.prefijo
                 from (
-                    select o.*,
-                           (select a.detalle from cumplimiento.alerta a
-                            where a.regla = 'CONCILIACION' and a.referencia like o.prefijo || '%'
-                            order by a.fecha desc limit 1) as diferencia
-                    from (
-                        select 'RECARGA' as operacion, r.id, r.fecha, r.billetera_id, r.monto, r.referencia,
-                               r.referencia_proveedor as referencia_externa,
-                               case when r.por_devolver then 'POR_DEVOLVER' else r.estado end as estado,
-                               r.estado = 'PENDIENTE' as abierta, 'REC-' || r.id || '-' as prefijo
-                        from billetera.recarga r where r.fecha >= :desde and r.fecha < :hasta
-                        union all
-                        select 'RETIRO', t.id, t.fecha, t.billetera_id, t.monto, t.referencia, t.referencia_banco,
-                               t.estado, t.estado in ('SOLICITADO', 'EN_PROCESO'), 'RET-' || t.id || '-'
-                        from billetera.retiro t where t.fecha >= :desde and t.fecha < :hasta
-                    ) o
+                    select 'RECARGA' as operacion, r.id, r.fecha, r.billetera_id, r.monto, r.referencia,
+                           r.referencia_proveedor as referencia_externa,
+                           case when r.por_devolver then 'POR_DEVOLVER' else r.estado end as estado,
+                           r.estado = 'PENDIENTE' as abierta, 'REC-' || r.id || '-' as prefijo
+                    from billetera.recarga r where r.fecha >= :desde and r.fecha < :hasta
+                    union all
+                    select 'RETIRO', t.id, t.fecha, t.billetera_id, t.monto, t.referencia, t.referencia_banco,
+                           t.estado, t.estado in ('SOLICITADO', 'EN_PROCESO'), 'RET-' || t.id || '-'
+                    from billetera.retiro t where t.fecha >= :desde and t.fecha < :hasta
                 ) c
                 join billetera.billetera b on b.id = c.billetera_id
                 join identidad.usuario u on u.id = b.usuario_id
-                cross join lateral (select case when c.diferencia is not null then 'CON_DIFERENCIA'
-                                                when c.abierta then 'PENDIENTE' else 'CONCILIADA' end as resultado) x
-                where (cast(:estado as varchar) is null or x.resultado = :estado)""";
-        var filas = parametros(jdbc.sql("""
-                select c.operacion, c.id, c.fecha, %s as dni, c.monto, c.referencia, c.referencia_externa, c.estado,
-                       x.resultado, c.diferencia
-                %s order by c.fecha desc, c.id desc limit %d""".formatted(DNI, filtro, limite + 1)), p, resultado)
-                .query((rs, n) -> new FilaConciliacion(rs.getString("operacion"), rs.getLong("id"),
+                order by c.fecha desc, c.id desc""".formatted(DNI))
+                .param("desde", p.inicio(clock.getZone())).param("hasta", p.fin(clock.getZone()))
+                .query((rs, n) -> new OperacionExterna(rs.getString("operacion"), rs.getLong("id"),
                         HoraLocal.leer(rs, "fecha"), rs.getString("dni"), dinero(rs.getBigDecimal("monto")),
                         rs.getString("referencia"), rs.getString("referencia_externa"), rs.getString("estado"),
-                        rs.getString("resultado"), rs.getString("diferencia")))
+                        rs.getBoolean("abierta"), rs.getString("prefijo")))
                 .list();
-
-        var totales = parametros(jdbc.sql("""
-                select count(*) as n,
-                       coalesce(sum(c.monto) filter (where c.operacion = 'RECARGA' and c.estado = 'CONFIRMADA'), 0) as recargado,
-                       coalesce(sum(c.monto) filter (where c.operacion = 'RETIRO' and c.estado = 'COMPLETADO'), 0) as retirado,
-                       count(*) filter (where x.resultado = 'CON_DIFERENCIA') as diferencias,
-                       count(*) filter (where x.resultado = 'PENDIENTE') as pendientes\s""" + filtro), p, resultado)
-                .query().singleRow();
-        var indicadores = List.of(
-                new Indicador("Operaciones externas", totales.get("n").toString()),
-                new Indicador("Recargado (confirmado)", dinero((BigDecimal) totales.get("recargado")).toString()),
-                new Indicador("Retirado (completado)", dinero((BigDecimal) totales.get("retirado")).toString()),
-                new Indicador("Con diferencia", totales.get("diferencias").toString()),
-                new Indicador("Pendientes", totales.get("pendientes").toString()));
-        var graficos = List.of(
-                Grafico.de("Operaciones por resultado", mapa(parametros(jdbc.sql(
-                        "select x.resultado as etiqueta, count(*) as valor " + filtro + " group by 1 order by 2 desc"), p, resultado)), cantidad()),
-                Grafico.de("Monto por operación y estado", mapa(parametros(jdbc.sql(
-                        "select c.operacion || ' ' || c.estado as etiqueta, sum(c.monto) as valor " + filtro
-                                + " group by 1 order by 2 desc"), p, resultado)), montos()));
-        return reporte(filas, limite, indicadores, graficos);
     }
 
     private JdbcClient.StatementSpec parametros(JdbcClient.StatementSpec sql, Periodo p, String estado) {
