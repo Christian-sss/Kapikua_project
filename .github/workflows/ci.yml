@@ -1,0 +1,20 @@
+name: CI
+
+# Compila y prueba los 7 módulos (kapikua-common, 5 servicios y el gateway) en cada push y en cada pull request.
+# Las pruebas de integración con base de datos se saltan solas: necesitan KAPIKUA_DB_PRUEBAS y aquí no existe.
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      - name: Compilar y probar (incluye ArchUnit y la regla de cobertura)
+        run: mvn -B verify

@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: kapikua-gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          # El navegador sigue viendo el host del gateway (redirecciones, cookie, SSE).
+          default-filters:
+            - PreserveHostHeader
+          routes:
+            # Fase 4: identidad-service atiende la portada, el inicio y cierre de sesión, el registro y el panel del
+            # Administrador (/admin exacto: debe ir antes de /admin/** de cumplimiento).
+            - id: identidad
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/,/inicio,/login,/registro,/logout,/admin
+            # Fase 5: evaluacion-service atiende la página del nivel crediticio (/nivel, como antes) y /evaluacion/**.
+            - id: evaluacion
+              uri: ${KAPIKUA_EVALUACION_URL:http://localhost:8083}
+              predicates:
+                - Path=/nivel,/evaluacion/**
+            # Fase 3: cumplimiento-service atiende reclamos y administración (alertas, reclamos, reportes).
+            - id: cumplimiento
+              uri: ${KAPIKUA_CUMPLIMIENTO_URL:http://localhost:8085}
+              predicates:
+                - Path=/admin/**,/reclamos/**
+            # Fase 6: billetera-service atiende la billetera (incluidos transferir, pagar y el SSE /billetera/eventos),
+            # los simuladores del banco y de la red de recaudación y las notificaciones de los proveedores.
+            - id: billetera
+              uri: ${KAPIKUA_BILLETERA_URL:http://localhost:8082}
+              predicates:
+                - Path=/billetera,/billetera/**,/simulador/**,/notificaciones/**
+            # Fase 7: credito-service atiende créditos (simulación, solicitud, oferta, aval, préstamo, pagos) y su SSE
+            # /credito/eventos.
+            - id: credito
+              uri: ${KAPIKUA_CREDITO_URL:http://localhost:8084}
+              predicates:
+                - Path=/credito,/credito/**
+            # Fase 8: los archivos estáticos compartidos (css, js, imágenes) los sirve identidad-service.
+            - id: estaticos
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/css/**,/js/**
+            # Ruta por defecto: cualquier otra dirección lleva a /inicio, en identidad-service.
+            - id: por-defecto
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/**
+              filters:
+                - RedirectTo=302, /inicio
+server:
+  port: ${PORT:8080}
