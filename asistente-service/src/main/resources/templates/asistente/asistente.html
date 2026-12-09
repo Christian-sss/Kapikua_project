@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragmentos :: cabecera('Asistente')}"></head>
+<style>
+    .chat-layout { display: grid; grid-template-columns: 260px 1fr; gap: var(--space-5); align-items: start; }
+    .chat-lista { list-style: none; margin: 0; padding: 0; }
+    .chat-lista li + li { margin-top: var(--space-2); }
+    .chat-lista a { display: block; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md);
+        border: 1px solid var(--color-border); color: var(--color-text); text-decoration: none; overflow: hidden;
+        text-overflow: ellipsis; white-space: nowrap; }
+    .chat-lista a[aria-current="page"] { border-color: var(--color-primary); }
+    .chat-mensajes { list-style: none; margin: 0 0 var(--space-4); padding: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+    .chat-msg { max-width: 85%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-lg);
+        background: var(--color-surface-2); white-space: pre-wrap; overflow-wrap: anywhere; }
+    .chat-msg.cliente { align-self: flex-end; background: var(--color-primary); color: #fff; }
+    .chat-msg small { display: block; opacity: .75; margin-bottom: 2px; }
+    .chat-tarjeta { margin-top: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
+        background: var(--color-surface); border: 1px solid var(--color-border); color: var(--color-text); white-space: normal; }
+    .chat-tarjeta .kv { margin: var(--space-2) 0; }
+    .chat-tarjeta .btn { margin-top: var(--space-2); }
+    .chat-form { display: flex; gap: var(--space-3); align-items: flex-end; }
+    .chat-form .input { flex: 1; }
+    @media (max-width: 760px) { .chat-layout { grid-template-columns: 1fr; } }
+</style>
+<body>
+<header th:replace="~{fragmentos :: barra('asistente')}"></header>
+
+<main class="app-main" id="contenido">
+    <div class="container">
+        <div class="page-head">
+            <p class="eyebrow"><span class="dot"></span> Asistente</p>
+            <h1>Asistente de Kapikua</h1>
+            <p>Es un asistente automático: orienta sobre la billetera y los créditos, pero no da asesoría financiera personalizada ni mueve tu dinero. Toda operación la confirmas tú en las pantallas de Kapikua.</p>
+        </div>
+
+        <div class="notice danger" th:if="${error}" role="alert">
+            <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
+            <div th:text="${error}">Error</div>
+        </div>
+
+        <!-- Sin consentimiento: se explica qué se comparte antes de pedirlo (Ley 29733) -->
+        <section class="card stack" th:if="${estado != null and !estado.consentimiento()}" aria-labelledby="t-consent">
+            <h2 id="t-consent">Antes de empezar, necesitamos tu consentimiento</h2>
+            <p>Para responderte, el asistente envía tus mensajes a un proveedor de inteligencia artificial, que puede procesarlos fuera del Perú (flujo transfronterizo de datos personales).</p>
+            <ul>
+                <li>Nunca enviamos tu DNI ni tu número de celular completo, y tu nombre va abreviado.</li>
+                <li>El proveedor se compromete por contrato a no entrenar sus modelos con tus datos.</li>
+                <li>Conservamos tus conversaciones 90 días; puedes borrarlas cuando quieras.</li>
+                <li>Puedes revocar este consentimiento en cualquier momento.</li>
+            </ul>
+            <form th:action="@{/asistente/consentimiento}" method="post">
+                <button class="btn btn-primary" type="submit">Acepto usar el asistente</button>
+            </form>
+        </section>
+
+        <div class="chat-layout" th:if="${estado != null and estado.consentimiento()}">
+            <aside class="card stack" aria-labelledby="t-conv">
+                <h2 id="t-conv">Conversaciones</h2>
+                <a class="btn btn-outline btn-block" th:href="@{/asistente}">Nueva conversación</a>
+                <ul class="chat-lista">
+                    <li th:each="c : ${conversaciones}">
+                        <a th:href="@{/asistente(c=${c.id()})}" th:text="${c.titulo()}"
+                           th:attr="aria-current=${abierta != null and abierta == c.id()} ? 'page' : null">Conversación</a>
+                    </li>
+                </ul>
+                <p class="muted small" th:if="${#lists.isEmpty(conversaciones)}">Aún no tienes conversaciones.</p>
+                <form th:if="${!#lists.isEmpty(conversaciones)}" th:action="@{/asistente/conversaciones/borrar}" method="post">
+                    <button class="btn btn-ghost btn-block" type="submit">Borrar todas</button>
+                </form>
+                <form th:action="@{/asistente/consentimiento/revocar}" method="post">
+                    <button class="btn btn-ghost btn-block" type="submit">Revocar mi consentimiento</button>
+                </form>
+            </aside>
+
+            <section class="card" aria-labelledby="t-chat">
+                <div class="card-head">
+                    <h2 id="t-chat">Conversación</h2>
+                    <form th:if="${abierta != null}" th:action="@{/asistente/conversaciones/{id}/borrar(id=${abierta})}" method="post">
+                        <button class="btn btn-ghost" type="submit">Borrar esta conversación</button>
+                    </form>
+                </div>
+                <ol class="chat-mensajes" aria-live="polite">
+                    <li th:each="m : ${mensajes}" class="chat-msg" th:classappend="${m.rol().name() == 'CLIENTE'} ? 'cliente'">
+                        <small th:text="${m.rol().name() == 'CLIENTE'} ? 'Tú' : 'Asistente'">Rol</small>
+                        <span th:text="${m.texto()}">Texto</span>
+                        <!-- Componente fijo (ADR-22): cifras y fechas de los servicios dueños, no del texto del modelo -->
+                        <div class="chat-tarjeta" th:if="${m.tarjeta() != null}" th:with="t=${m.tarjeta()}">
+                            <b th:text="${t.titulo()}">Título</b>
+                            <dl class="kv" th:if="${!#lists.isEmpty(t.datos())}">
+                                <div th:each="d : ${t.datos()}"><dt th:text="${d.etiqueta()}">Dato</dt><dd th:text="${d.valor()}">Valor</dd></div>
+                            </dl>
+                            <p class="small" th:if="${t.nota() != null}" th:text="${t.nota()}">Nota</p>
+                            <a class="btn btn-primary" th:if="${t.enlace() != null}" th:href="@{${t.enlace()}}" th:text="${t.textoEnlace()}">Ir</a>
+                        </div>
+                    </li>
+                </ol>
+                <p class="muted" th:if="${#lists.isEmpty(mensajes)}">Escribe tu consulta para empezar.</p>
+                <form class="chat-form" th:action="@{/asistente/mensajes}" method="post">
+                    <input type="hidden" name="c" th:value="${abierta}" th:if="${abierta != null}">
+                    <div class="field" style="flex:1">
+                        <label for="texto">Tu mensaje</label>
+                        <textarea class="input" id="texto" name="texto" rows="2" maxlength="500" required th:text="${texto}"></textarea>
+                        <span class="hint" th:text="'Te quedan ' + ${estado.mensajesRestantes()} + ' de ' + ${estado.mensajesDiarios()} + ' mensajes de hoy.'"></span>
+                    </div>
+                    <button class="btn btn-primary" type="submit"><svg th:replace="~{fragmentos :: icono('i-send')}"></svg>Enviar</button>
+                </form>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>
