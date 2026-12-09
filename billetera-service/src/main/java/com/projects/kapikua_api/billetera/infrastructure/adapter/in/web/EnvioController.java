@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.billetera.infrastructure.adapter.in.web;
 
+import com.projects.kapikua_api.billetera.application.port.in.PrecargaAsistenteUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.EnviarDineroUseCase;
 
 import com.projects.kapikua_api.billetera.application.port.in.Comprobante;
@@ -16,19 +17,29 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @Controller
 @RequestMapping("/billetera")
 class EnvioController {
     private final EnviarDineroUseCase enviar;
+    private final PrecargaAsistenteUseCase precarga;
 
-    EnvioController(EnviarDineroUseCase enviar) {
+    EnvioController(EnviarDineroUseCase enviar, PrecargaAsistenteUseCase precarga) {
         this.enviar = enviar;
+        this.precarga = precarga;
     }
 
+    /** {@code borrador}: identificador del borrador del asistente (ADR-22); solo precarga el monto. */
     @GetMapping("/transferir")
-    String transferir(Model model) {
-        model.addAttribute("form", new EnvioForm());
+    String transferir(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                      @RequestParam(required = false) String borrador, Model model) {
+        var form = new EnvioForm();
+        precarga.precarga(usuario.usuarioId(), borrador, PrecargaAsistenteUseCase.Operacion.TRANSFERIR).ifPresent(p -> {
+            form.setMonto(p.monto());
+            model.addAttribute("desdeAsistente", true);
+        });
+        model.addAttribute("form", form);
         model.addAttribute("modo", Modo.TRANSFERENCIA);
         return "billetera/envio";
     }

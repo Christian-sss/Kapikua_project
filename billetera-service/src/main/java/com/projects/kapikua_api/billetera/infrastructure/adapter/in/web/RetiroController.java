@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.billetera.infrastructure.adapter.in.web;
 
+import com.projects.kapikua_api.billetera.application.port.in.PrecargaAsistenteUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.CuentaDestinoUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.DetalleRetiro;
 import com.projects.kapikua_api.billetera.application.port.in.RetirarUseCase;
@@ -29,13 +30,15 @@ class RetiroController {
 
     private final RetirarUseCase retirar;
     private final CuentaDestinoUseCase cuentas;
+    private final PrecargaAsistenteUseCase precarga;
     private final Clock clock;
     private final boolean simulador;
 
-    RetiroController(RetirarUseCase retirar, CuentaDestinoUseCase cuentas, Clock clock,
+    RetiroController(RetirarUseCase retirar, CuentaDestinoUseCase cuentas, PrecargaAsistenteUseCase precarga, Clock clock,
                      @Value("${kapikua.simulador.habilitado:false}") boolean simulador) {
         this.retirar = retirar;
         this.cuentas = cuentas;
+        this.precarga = precarga;
         this.clock = clock;
         this.simulador = simulador;
     }
@@ -80,10 +83,14 @@ class RetiroController {
 
     @GetMapping("/billetera/retirar")
     String formulario(@AuthenticationPrincipal UsuarioAutenticado usuario,
-                      @RequestParam(required = false) String cuenta, Model model) {
+                      @RequestParam(required = false) String cuenta,
+                      @RequestParam(required = false) String borrador, Model model) {
         if (cuentas.cuenta(usuario.usuarioId()).isEmpty()) return "redirect:/billetera/cuenta-destino";
         if (cuenta != null) model.addAttribute("aviso", "Registramos tu cuenta de destino.");
-        return mostrarFormulario(usuario, UUID.randomUUID().toString(), null, model);
+        // ADR-22: el borrador del asistente solo precarga el monto; el retiro se confirma con el código, como siempre.
+        var p = precarga.precarga(usuario.usuarioId(), borrador, PrecargaAsistenteUseCase.Operacion.RETIRAR);
+        p.ifPresent(x -> model.addAttribute("desdeAsistente", true));
+        return mostrarFormulario(usuario, UUID.randomUUID().toString(), p.map(PrecargaAsistenteUseCase.Precarga::monto).orElse(null), model);
     }
 
     @PostMapping("/billetera/retirar")

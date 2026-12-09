@@ -5,6 +5,7 @@ import com.projects.kapikua_api.credito.service.ConsultaCreditoService;
 import com.projects.kapikua_api.credito.service.AvalService;
 import com.projects.kapikua_api.credito.service.CobranzaService;
 import com.projects.kapikua_api.credito.service.OriginacionService;
+import com.projects.kapikua_api.credito.service.PrecargaAsistenteService;
 import com.projects.kapikua_api.credito.error.ErrorCredito;
 import com.projects.kapikua_api.credito.dto.DetalleOferta;
 import com.projects.kapikua_api.credito.dto.HojaResumen;
@@ -35,10 +36,12 @@ class CreditoController {
     private final AvalService avales;
     private final AceptacionService aceptar;
     private final CobranzaService cobranza;
+    private final PrecargaAsistenteService precarga;
 
     CreditoController(ConsultaCreditoService consultar, OriginacionService originacion, AvalService avales,
-                      AceptacionService aceptar, CobranzaService cobranza) {
+                      AceptacionService aceptar, CobranzaService cobranza, PrecargaAsistenteService precarga) {
         this.cobranza = cobranza;
+        this.precarga = precarga;
         this.consultar = consultar;
         this.originacion = originacion;
         this.avales = avales;
@@ -62,9 +65,16 @@ class CreditoController {
         return "credito/prestamo";
     }
 
+    /** {@code borrador}: identificador del borrador del asistente (ADR-22); solo precarga monto y cuotas. */
     @GetMapping("/simular")
-    String simularForm(@AuthenticationPrincipal UsuarioAutenticado u, Model model) {
+    String simularForm(@AuthenticationPrincipal UsuarioAutenticado u, @RequestParam(required = false) String borrador,
+                       Model model) {
         resultado(originacion.opciones(u.usuarioId()), "opciones", model);
+        precarga.simulacion(u.usuarioId(), borrador).ifPresent(s -> {
+            model.addAttribute("monto", s.monto());
+            model.addAttribute("cuotas", s.cuotas());
+            model.addAttribute("desdeAsistente", true);
+        });
         return "credito/simular";
     }
 

@@ -22,6 +22,7 @@
         <module>evaluacion-service</module>
         <module>billetera-service</module>
         <module>credito-service</module>
+        <module>asistente-service</module>
         <module>gateway</module>
     </modules>
 

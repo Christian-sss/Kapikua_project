@@ -44,6 +44,8 @@ services:
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
       KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
+      KAPIKUA_TOKEN_BORRADORES: ${KAPIKUA_TOKEN_BORRADORES:-token-borradores-de-desarrollo}
+      KAPIKUA_ASISTENTE_URL: http://asistente-service:8086
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
@@ -99,6 +101,8 @@ services:
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
       KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
+      KAPIKUA_TOKEN_BORRADORES: ${KAPIKUA_TOKEN_BORRADORES:-token-borradores-de-desarrollo}
+      KAPIKUA_ASISTENTE_URL: http://asistente-service:8086
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
@@ -163,6 +167,43 @@ services:
       rabbitmq:
         condition: service_healthy
 
+  # ADR-22: asistente inteligente con acciones supervisadas. Solo se entra por el gateway (/asistente/**). Su token de
+  # solo lectura (KAPIKUA_TOKEN_ASISTENTE) es distinto del interno: este servicio NO recibe KAPIKUA_TOKEN_INTERNO.
+  # El proveedor del modelo es "simulado" hasta la fase 4 (Ollama); la clave del proveedor, cuando exista, va en
+  # KAPIKUA_IA_API_KEY desde el entorno, nunca en este archivo.
+  asistente-service:
+    build:
+      context: .
+      args:
+        MODULO: asistente-service
+    expose:
+      - "8086"
+    environment:
+      PORT: "8086"
+      KAPIKUA_DB_URL: jdbc:postgresql://postgres:5432/kapikua_asistente
+      KAPIKUA_DB_USUARIO: kapikua_asistente
+      KAPIKUA_DB_CLAVE: kapikua_asistente
+      KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
+      KAPIKUA_COOKIE_SEGURA: "false"
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
+      KAPIKUA_TOKEN_BORRADORES: ${KAPIKUA_TOKEN_BORRADORES:-token-borradores-de-desarrollo}
+      KAPIKUA_BILLETERA_URL: http://billetera-service:8082
+      KAPIKUA_CREDITO_URL: http://credito-service:8084
+      KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
+      # Proveedor del modelo: "simulado" (por defecto) u "ollama". Ollama local corre en tu equipo, fuera de Docker.
+      # En la nube, exporta KAPIKUA_IA_URL y KAPIKUA_IA_API_KEY en tu terminal; la clave no se escribe aquí.
+      KAPIKUA_IA_PROVEEDOR: ${KAPIKUA_IA_PROVEEDOR:-simulado}
+      KAPIKUA_IA_URL: ${KAPIKUA_IA_URL:-http://host.docker.internal:11434}
+      KAPIKUA_IA_MODELO: ${KAPIKUA_IA_MODELO:-llama3.1}
+      KAPIKUA_IA_API_KEY: ${KAPIKUA_IA_API_KEY:-}
+      KAPIKUA_IA_LLAMADAS_MENSUALES: ${KAPIKUA_IA_LLAMADAS_MENSUALES:-20000}
+      KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Único puerto expuesto (8080). / /inicio /login /registro /logout y /admin van a identidad-service; /admin/** y
   # /reclamos/** a cumplimiento-service; /nivel y /evaluacion/** a evaluacion-service; /billetera/** (con el SSE),
   # /simulador/** y /notificaciones/** a billetera-service; /credito/** (con el SSE) a credito-service; los estáticos
@@ -181,7 +222,9 @@ services:
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
       KAPIKUA_BILLETERA_URL: http://billetera-service:8082
       KAPIKUA_CREDITO_URL: http://credito-service:8084
+      KAPIKUA_ASISTENTE_URL: http://asistente-service:8086
     depends_on:
+      - asistente-service
       - billetera-service
       - credito-service
       - cumplimiento-service

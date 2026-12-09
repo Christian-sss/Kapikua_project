@@ -37,6 +37,20 @@ spring:
               uri: ${KAPIKUA_CREDITO_URL:http://localhost:8084}
               predicates:
                 - Path=/credito,/credito/**
+            # ADR-22: el consentimiento del asistente se otorga y revoca en identidad-service (dueña de los consentimientos).
+            # Va antes de /asistente/** de asistente-service.
+            - id: asistente-consentimiento
+              uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}
+              predicates:
+                - Path=/asistente/consentimiento,/asistente/consentimiento/revocar
+            # ADR-22: asistente-service atiende el chat. El modelo puede tardar hasta 20 s: la ruta admite 25 s (en ms).
+            - id: asistente
+              uri: ${KAPIKUA_ASISTENTE_URL:http://localhost:8086}
+              predicates:
+                - Path=/asistente,/asistente/**
+              metadata:
+                response-timeout: 25000
+                connect-timeout: 3000
             # Fase 8: los archivos estáticos compartidos (css, js, imágenes) los sirve identidad-service.
             - id: estaticos
               uri: ${KAPIKUA_IDENTIDAD_URL:http://localhost:8081}

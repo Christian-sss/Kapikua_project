@@ -14,6 +14,10 @@
             </div>
         </div>
 
+        <div class="notice info" th:if="${desdeAsistente}" style="margin-bottom: var(--space-5)">
+            <svg th:replace="~{fragmentos :: icono('i-info')}"></svg>
+            <div>El asistente preparó esta simulación. Cambia el monto y las cuotas si hace falta y presiona Simular.</div>
+        </div>
         <div class="notice danger" th:if="${error}" style="margin-bottom: var(--space-5)">
             <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
             <div th:text="${error}">Error</div>

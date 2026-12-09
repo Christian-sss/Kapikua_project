@@ -21,6 +21,10 @@
                         <svg th:replace="~{fragmentos :: icono('i-wallet')}"></svg>
                         <div th:text="${aviso}">Aviso</div>
                     </div>
+                    <div class="notice info" th:if="${desdeAsistente}">
+                        <svg th:replace="~{fragmentos :: icono('i-info')}"></svg>
+                        <div>El asistente preparó estos datos. Revísalos y cámbialos si hace falta: la operación solo se hace cuando tú la confirmas.</div>
+                    </div>
                     <div class="notice danger" th:if="${error}">
                         <svg th:replace="~{fragmentos :: icono('i-x-circle')}"></svg>
                         <div th:text="${error}">Error</div>

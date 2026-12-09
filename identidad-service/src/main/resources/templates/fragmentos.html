@@ -35,7 +35,7 @@
 </button>
 
 <!-- ===================== Encabezado · Cliente =====================
-     activo: billetera | credito | prestamo | nivel | reclamos -->
+     activo: billetera | credito | prestamo | nivel | reclamos | asistente -->
 <header th:fragment="barra(activo)" class="app-header">
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
     <div class="container header-inner header-ancho">
@@ -50,6 +50,8 @@
                 <li><a th:href="@{/credito/prestamo}" th:attr="aria-current=${activo == 'prestamo'} ? 'page' : null"><svg th:replace="~{fragmentos :: icono('i-calendar')}"></svg>Mi préstamo</a></li>
                 <li><a th:href="@{/nivel}" th:attr="aria-current=${activo == 'nivel'} ? 'page' : null"><svg th:replace="~{fragmentos :: icono('i-trend')}"></svg>Mi nivel</a></li>
                 <li><a th:href="@{/reclamos}" th:attr="aria-current=${activo == 'reclamos'} ? 'page' : null"><svg th:replace="~{fragmentos :: icono('i-message')}"></svg>Reclamos</a></li>
+                <li><a th:href="@{/asistente}" th:attr="aria-current=${activo == 'asistente'} ? 'page' : null"><svg th:replace="~{fragmentos :: icono('i-bolt')}"></svg>Asistente</a></li>
+                <li><a th:href="@{/asistente}" th:attr="aria-current=${activo == 'asistente'} ? 'page' : null"><svg th:replace="~{fragmentos :: icono('i-bolt')}"></svg>Asistente</a></li>
             </ul>
         </nav>
         <div class="header-actions">

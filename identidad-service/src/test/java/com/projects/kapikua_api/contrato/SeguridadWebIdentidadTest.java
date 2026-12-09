@@ -234,4 +234,56 @@ class SeguridadWebIdentidadTest {
         assertThat(Duration.between(claims.getIssuedAt().toInstant(), claims.getExpiration().toInstant()))
                 .isEqualTo(Duration.ofMinutes(15));
     }
+
+    // ---------- Consentimiento del asistente (ADR-22, Ley 29733) ----------
+
+    private int vigentesAsistente(long usuarioId) {
+        return jdbc.queryForObject("""
+                select count(*) from identidad.consentimiento
+                 where usuario_id = ? and tipo = 'ASISTENTE_IA' and revocado_en is null""", Integer.class, usuarioId);
+    }
+
+    @Test
+    void elClienteOtorgaYRevocaElConsentimientoDelAsistenteYVuelveASuPantalla() throws Exception {
+        var cliente = usuario("CLIENTE", true);
+
+        mvc.perform(post("/asistente/consentimiento").cookie(sesion(cliente, "CLIENTE")).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/asistente"));
+        assertThat(vigentesAsistente(cliente.id())).isEqualTo(1);
+
+        mvc.perform(post("/asistente/consentimiento/revocar").cookie(sesion(cliente, "CLIENTE")).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andExpect(redirectedUrl("/asistente"));
+        assertThat(vigentesAsistente(cliente.id())).isZero();
+    }
+
+    @Test
+    void unAdministradorNoOtorgaElConsentimientoDelAsistente() throws Exception {
+        var admin = usuario("ADMINISTRADOR", true);
+
+        mvc.perform(post("/asistente/consentimiento").cookie(sesion(admin, "ADMINISTRADOR")).with(csrf()))
+                .andExpect(status().isForbidden());
+        assertThat(vigentesAsistente(admin.id())).isZero();
+    }
+
+    @Test
+    void elConsentimientoDelAsistenteSeOtorgaSoloALaSesionNoAUnIdDelFormulario() throws Exception {
+        var ana = usuario("CLIENTE", true);
+        var luis = usuario("CLIENTE", true);
+
+        mvc.perform(post("/asistente/consentimiento").cookie(sesion(ana, "CLIENTE")).with(csrf())
+                .param("usuarioId", String.valueOf(luis.id()))).andExpect(status().is3xxRedirection());
+
+        assertThat(vigentesAsistente(ana.id())).isEqualTo(1);
+        assertThat(vigentesAsistente(luis.id())).isZero();
+    }
+
+    @Test
+    void sinSesionOSinCsrfNoSeOtorgaElConsentimientoDelAsistente() throws Exception {
+        var cliente = usuario("CLIENTE", true);
+
+        mvc.perform(post("/asistente/consentimiento").with(csrf())).andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/login"));
+        mvc.perform(post("/asistente/consentimiento").cookie(sesion(cliente, "CLIENTE"))).andExpect(status().isForbidden());
+        assertThat(vigentesAsistente(cliente.id())).isZero();
+    }
 }

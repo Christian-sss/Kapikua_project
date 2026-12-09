@@ -1,5 +1,6 @@
 package com.projects.kapikua_api.billetera.infrastructure.adapter.in.web;
 
+import com.projects.kapikua_api.billetera.application.port.in.PrecargaAsistenteUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.DetalleRecarga;
 import com.projects.kapikua_api.billetera.application.port.in.RecargarUseCase;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
@@ -26,19 +27,25 @@ class RecargaController {
     private static final DateTimeFormatter FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm");
 
     private final RecargarUseCase recargar;
+    private final PrecargaAsistenteUseCase precarga;
     private final Clock clock;
     private final boolean simulador;
 
-    RecargaController(RecargarUseCase recargar, Clock clock,
+    RecargaController(RecargarUseCase recargar, PrecargaAsistenteUseCase precarga, Clock clock,
                       @Value("${kapikua.simulador.habilitado:false}") boolean simulador) {
         this.recargar = recargar;
+        this.precarga = precarga;
         this.clock = clock;
         this.simulador = simulador;
     }
 
+    /** {@code borrador}: identificador del borrador del asistente (ADR-22); solo precarga el monto. */
     @GetMapping("/billetera/recargar")
-    String formulario(@AuthenticationPrincipal UsuarioAutenticado usuario, Model model) {
-        return mostrarFormulario(usuario, UUID.randomUUID().toString(), null, model);
+    String formulario(@AuthenticationPrincipal UsuarioAutenticado usuario,
+                      @RequestParam(required = false) String borrador, Model model) {
+        var p = precarga.precarga(usuario.usuarioId(), borrador, PrecargaAsistenteUseCase.Operacion.RECARGAR);
+        p.ifPresent(x -> model.addAttribute("desdeAsistente", true));
+        return mostrarFormulario(usuario, UUID.randomUUID().toString(), p.map(PrecargaAsistenteUseCase.Precarga::monto).orElse(null), model);
     }
 
     @PostMapping("/billetera/recargar")

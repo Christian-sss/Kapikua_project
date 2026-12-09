@@ -36,6 +36,8 @@ public class SecurityConfig {
                         // Rutas entre servicios: las protege InternalTokenFilter (X-Internal-Token), no la sesión.
                         .requestMatchers("/internal/**").permitAll()
                         .requestMatchers("/admin/**").hasRole("ADMINISTRADOR")
+                        // ADR-22: el consentimiento del asistente es de los clientes; un administrador recibe 403.
+                        .requestMatchers("/asistente/**").hasRole("CLIENTE")
                         .anyRequest().authenticated())
                 .addFilterBefore(new JwtCookieFilter(sesiones, cookie, repositorioContexto),
                         UsernamePasswordAuthenticationFilter.class)
