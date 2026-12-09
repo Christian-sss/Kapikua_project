@@ -1,15 +1,16 @@
 package com.projects.kapikua_api.identidad;
 
-import com.projects.kapikua_api.identidad.client.CelularDisponible;
-import com.projects.kapikua_api.identidad.client.GarantiasAval;
-import com.projects.kapikua_api.identidad.dto.RegistroForm;
-import com.projects.kapikua_api.identidad.entity.Rol;
-import com.projects.kapikua_api.identidad.error.ConsentimientoError;
-import com.projects.kapikua_api.identidad.error.RegistroError;
-import com.projects.kapikua_api.identidad.service.AutenticacionService;
-import com.projects.kapikua_api.identidad.service.ConsentimientoService;
-import com.projects.kapikua_api.identidad.service.IdentidadService;
-import com.projects.kapikua_api.identidad.service.RegistroService;
+import com.projects.kapikua_api.identidad.application.port.in.SesionEmitida;
+import com.projects.kapikua_api.identidad.application.port.in.SolicitudRegistro;
+import com.projects.kapikua_api.identidad.application.port.out.CelularDisponiblePort;
+import com.projects.kapikua_api.identidad.application.port.out.GarantiasAvalPort;
+import com.projects.kapikua_api.identidad.domain.model.Rol;
+import com.projects.kapikua_api.identidad.domain.error.ConsentimientoError;
+import com.projects.kapikua_api.identidad.domain.error.RegistroError;
+import com.projects.kapikua_api.identidad.application.service.AutenticacionService;
+import com.projects.kapikua_api.identidad.application.service.ConsentimientoService;
+import com.projects.kapikua_api.identidad.application.service.IdentidadService;
+import com.projects.kapikua_api.identidad.application.service.RegistroService;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
 import com.projects.kapikua_api.shared.evento.UsuarioRegistrado;
@@ -59,12 +60,12 @@ class IdentidadIntegracionTest {
     @TestConfiguration
     static class Dobles {
         @Bean @Primary
-        CelularDisponible celularDisponible() {
+        CelularDisponiblePort celularDisponible() {
             return celular -> !CELULARES_OCUPADOS.contains(celular);
         }
 
         @Bean @Primary
-        GarantiasAval garantiasAval() {
+        GarantiasAvalPort garantiasAval() {
             return usuarioId -> AVALES_CON_PRESTAMO.contains(usuarioId.valor());
         }
 
@@ -84,8 +85,8 @@ class IdentidadIntegracionTest {
 
     private record Registro(UsuarioId id, String dni, String correo, String celular) {}
 
-    private RegistroForm formulario(String dni, String correo, String celular, String negocio) {
-        return new RegistroForm(dni, LocalDate.of(1990, 1, 1), correo, celular, negocio, "Kapikua2026", true);
+    private SolicitudRegistro formulario(String dni, String correo, String celular, String negocio) {
+        return new SolicitudRegistro(dni, LocalDate.of(1990, 1, 1), null, null, correo, celular, negocio, "Kapikua2026", true);
     }
 
     private Registro registrar(String negocio) {
@@ -112,7 +113,7 @@ class IdentidadIntegracionTest {
             assertThat(d.dniEnmascarado()).isEqualTo("****" + ana.dni().substring(4));
             assertThat(d.identidadValidada()).isTrue();
         });
-        assertThat(identidad.consentimientosVigentes(ana.id())).contains(Set.of(TipoConsentimiento.TERMINOS_SERVICIO));
+        assertThat(consentimientos.consentimientosVigentes(ana.id())).contains(Set.of(TipoConsentimiento.TERMINOS_SERVICIO));
         var evento = PUBLICADOS.stream().filter(UsuarioRegistrado.class::isInstance).map(UsuarioRegistrado.class::cast)
                 .filter(e -> e.usuarioId().equals(ana.id())).findFirst().orElseThrow();
         assertThat(evento.celular()).isEqualTo(ana.celular());
@@ -142,7 +143,7 @@ class IdentidadIntegracionTest {
     void elInicioDeSesionEmiteUnJwtConRolYNombresQueLosDemasServiciosValidan() {
         var ana = registrar(null);
 
-        var sesion = ((Result.Ok<com.projects.kapikua_api.identidad.dto.SesionEmitida, ?>) autenticacion
+        var sesion = ((Result.Ok<SesionEmitida, ?>) autenticacion
                 .autenticar(ana.correo(), "Kapikua2026")).valor();
 
         assertThat(sesion.rol()).isEqualTo(Rol.CLIENTE);
@@ -157,21 +158,21 @@ class IdentidadIntegracionTest {
     @Test
     void losConsentimientosSeOtorganYLaGarantiaDelAvalNoSeRevocaMientrasRespaldaUnPrestamo() {
         var aval = registrar(null);
-        assertThat(identidad.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isFalse();
+        assertThat(consentimientos.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isFalse();
 
         assertThat(consentimientos.otorgar(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isTrue();
         assertThat(consentimientos.otorgar(new UsuarioId(999_999_999L), TipoConsentimiento.GARANTIA_AVAL)).isFalse();
-        assertThat(identidad.consentimientosVigentes(aval.id()).orElseThrow())
+        assertThat(consentimientos.consentimientosVigentes(aval.id()).orElseThrow())
                 .containsExactlyInAnyOrder(TipoConsentimiento.TERMINOS_SERVICIO, TipoConsentimiento.GARANTIA_AVAL);
 
         AVALES_CON_PRESTAMO.add(aval.id().valor());
         assertThat(((Result.Err<Void, ConsentimientoError>) consentimientos.revocar(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).error())
                 .isInstanceOf(ConsentimientoError.GarantiaActiva.class);
-        assertThat(identidad.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isTrue();
+        assertThat(consentimientos.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isTrue();
 
         AVALES_CON_PRESTAMO.remove(aval.id().valor());
         assertThat(consentimientos.revocar(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isInstanceOf(Result.Ok.class);
-        assertThat(identidad.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isFalse();
+        assertThat(consentimientos.consentimientoVigente(aval.id(), TipoConsentimiento.GARANTIA_AVAL)).isFalse();
     }
 
     @Test
