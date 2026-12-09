@@ -46,7 +46,7 @@ Para una demo basta una sola máquina virtual con Docker; no se necesita nada m�
 Notas:
 - Con `http://` deja `KAPIKUA_COOKIE_SEGURA` en `false`; solo pásala a `true` si pones HTTPS delante.
 - Los secretos (`KAPIKUA_JWT_SECRETO`, `KAPIKUA_TOKEN_INTERNO`, `KAPIKUA_TOKEN_ASISTENTE`, `KAPIKUA_TOKEN_BORRADORES`) traen valores de desarrollo; para algo más que una demo, expórtalos con valores propios antes de `docker compose up`.
-- El asistente arranca con el modelo simulado. Para usar un modelo real, exporta las variables de la sección siguiente **en la VM**; la clave nunca debe ir en GitHub.
+- El asistente arranca con el modelo simulado. Para usar IA real (Gemini): copia `.env.ejemplo` como `.env` **en la VM**, escribe la clave en `KAPIKUA_IA_API_KEY=` y ejecuta `docker compose up -d --build`. La clave se la pasa el equipo por un canal privado; `.env` está en `.gitignore` y **nunca debe subirse a GitHub** (el repositorio es público).
 - Usa `docker compose start` / `stop` para encender y apagar; `docker compose up -d` vuelve a crear los contenedores y el asistente volvería al modelo simulado si no están exportadas las variables.
 - Si en Docker Desktop (Mac) `docker compose up` se queda en «Starting», reinicia Docker Desktop y usa `docker compose start`.
 

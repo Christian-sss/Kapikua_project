@@ -34,3 +34,6 @@ build/
 
 ### macOS ###
 .DS_Store
+
+### Secretos locales (la clave del asistente va aquí; nunca se sube) ###
+.env
