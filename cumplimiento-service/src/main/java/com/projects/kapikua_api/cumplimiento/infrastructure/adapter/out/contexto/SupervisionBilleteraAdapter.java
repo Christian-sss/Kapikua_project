@@ -1,0 +1,109 @@
+package com.projects.kapikua_api.cumplimiento.infrastructure.adapter.out.contexto;
+
+import com.projects.kapikua_api.cumplimiento.application.port.out.SupervisionBilleteraPort;
+import com.projects.kapikua_api.cumplimiento.domain.model.OperacionObservada;
+import com.projects.kapikua_api.shared.Result;
+import com.projects.kapikua_api.shared.UsuarioId;
+import com.projects.kapikua_api.shared.cliente.ClienteInterno;
+import com.projects.kapikua_api.shared.cliente.ErrorInterno;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.ParameterizedTypeReference;
+import org.springframework.stereotype.Component;
+
+import java.time.OffsetDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Lo que Cumplimiento pide a Billetera (billetera-service) por REST interno. Una falla de red o un 5xx sube como
+ * excepción: quien llama (el oyente de eventos o la página del Administrador) la registra o la muestra, como pasaba
+ * antes con una falla de base de datos.
+ */
+@Component
+class SupervisionBilleteraAdapter implements SupervisionBilleteraPort {
+    private static final ParameterizedTypeReference<List<OperacionObservada>> OPERACIONES = new ParameterizedTypeReference<>() {};
+    private static final DateTimeFormatter ISO = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
+
+    record TitularDto(Long usuarioId) {}
+
+    record EstadoDto(boolean bloqueada) {}
+
+    private final ClienteInterno billetera;
+
+    SupervisionBilleteraAdapter(@Qualifier("billetera") ClienteInterno billetera) {
+        this.billetera = billetera;
+    }
+
+    @Override
+    public List<OperacionObservada> operaciones(Long billeteraId, OffsetDateTime desde, OffsetDateTime hasta) {
+        return requerir(billetera.get("/internal/billeteras/{id}/operaciones?desde={desde}&hasta={hasta}", OPERACIONES,
+                billeteraId, desde.format(ISO), hasta.format(ISO)));
+    }
+
+    @Override
+    public Optional<UsuarioId> titular(Long billeteraId) {
+        return opcional(billetera.get("/internal/billeteras/{id}/titular", TitularDto.class, billeteraId))
+                .map(t -> new UsuarioId(t.usuarioId()));
+    }
+
+    @Override
+    public boolean billeteraBloqueada(Long billeteraId) {
+        return requerir(billetera.get("/internal/billeteras/{id}/estado", EstadoDto.class, billeteraId)).bloqueada();
+    }
+
+    @Override
+    public Optional<String> bloquear(Long billeteraId, String motivo) {
+        return switch (billetera.post("/internal/billeteras/{id}/bloquear", Map.of("motivo", motivo), Void.class, billeteraId)) {
+            case Result.Ok<Void, ErrorInterno> ok -> Optional.empty();
+            case Result.Err<Void, ErrorInterno> err -> Optional.of(err.error().tipo() == ErrorInterno.Tipo.RECHAZADO
+                    ? err.error().detalle() : err.error().mensaje());
+        };
+    }
+
+    @Override
+    public boolean operacionDelUsuario(UsuarioId usuarioId, Long transaccionId) {
+        return switch (billetera.get("/internal/usuarios/{usuario}/transacciones/{transaccion}", Void.class,
+                usuarioId.valor(), transaccionId)) {
+            case Result.Ok<Void, ErrorInterno> ok -> true;
+            case Result.Err<Void, ErrorInterno> err -> {
+                if (noExiste(err.error())) yield false;
+                throw falla(err.error());
+            }
+        };
+    }
+
+    @Override
+    public RecargasYRetiros recargasYRetiros(Long billeteraId, OffsetDateTime desde, OffsetDateTime hasta) {
+        return requerir(billetera.get("/internal/billeteras/{id}/recargas-retiros?desde={desde}&hasta={hasta}",
+                RecargasYRetiros.class, billeteraId, desde.format(ISO), hasta.format(ISO)));
+    }
+
+    private static <T> T requerir(Result<T, ErrorInterno> resultado) {
+        return switch (resultado) {
+            case Result.Ok<T, ErrorInterno> ok -> ok.valor();
+            case Result.Err<T, ErrorInterno> err -> throw falla(err.error());
+        };
+    }
+
+    /** 404 = no existe (como un Optional vacío); cualquier otra falla sube. */
+    private static <T> Optional<T> opcional(Result<T, ErrorInterno> resultado) {
+        return switch (resultado) {
+            case Result.Ok<T, ErrorInterno> ok -> Optional.ofNullable(ok.valor());
+            case Result.Err<T, ErrorInterno> err -> {
+                if (noExiste(err.error())) yield Optional.empty();
+                throw falla(err.error());
+            }
+        };
+    }
+
+    private static boolean noExiste(ErrorInterno error) {
+        return error.tipo() == ErrorInterno.Tipo.RECHAZADO && error.estado() == 404;
+    }
+
+    private static IllegalStateException falla(ErrorInterno error) {
+        return new IllegalStateException("Falló la llamada interna (" + error.tipo() + ", " + error.estado() + "): "
+                + error.detalle());
+    }
+}
