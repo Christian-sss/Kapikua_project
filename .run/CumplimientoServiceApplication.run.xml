@@ -1,0 +1,18 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="CumplimientoServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="cumplimiento-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.projects.kapikua_api.CumplimientoServiceApplication" />
+    <envs>
+      <env name="PGPORT" value="5433" />
+      <env name="PGUSER" value="kapikua_cumplimiento" />
+      <env name="PGPASSWORD" value="kapikua_cumplimiento" />
+      <env name="KAPIKUA_JWT_SECRETO" value="secreto-de-desarrollo-cambiar-en-produccion-0123456789" />
+      <env name="KAPIKUA_TOKEN_INTERNO" value="token-interno-de-desarrollo" />
+      <env name="KAPIKUA_TOKEN_ASISTENTE" value="token-asistente-de-desarrollo" />
+      <env name="KAPIKUA_TOKEN_BORRADORES" value="token-borradores-de-desarrollo" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

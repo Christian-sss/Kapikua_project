@@ -1,0 +1,17 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="AsistenteServiceApplication" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="asistente-service" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.projects.kapikua_api.AsistenteServiceApplication" />
+    <envs>
+      <env name="PGPORT" value="5433" />
+      <env name="PGUSER" value="kapikua_asistente" />
+      <env name="PGPASSWORD" value="kapikua_asistente" />
+      <env name="KAPIKUA_JWT_SECRETO" value="secreto-de-desarrollo-cambiar-en-produccion-0123456789" />
+      <env name="KAPIKUA_TOKEN_ASISTENTE" value="token-asistente-de-desarrollo" />
+      <env name="KAPIKUA_TOKEN_BORRADORES" value="token-borradores-de-desarrollo" />
+    </envs>
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>
