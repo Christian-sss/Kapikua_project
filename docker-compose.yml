@@ -43,6 +43,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
@@ -70,6 +71,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
       KAPIKUA_BILLETERA_URL: http://billetera-service:8082
       KAPIKUA_CREDITO_URL: http://credito-service:8084
       RABBITMQ_HOST: rabbitmq
@@ -96,6 +98,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_EVALUACION_URL: http://evaluacion-service:8083
@@ -122,6 +125,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_CUMPLIMIENTO_URL: http://cumplimiento-service:8085
       KAPIKUA_BILLETERA_URL: http://billetera-service:8082
@@ -148,6 +152,7 @@ services:
       KAPIKUA_JWT_SECRETO: ${KAPIKUA_JWT_SECRETO:-secreto-de-desarrollo-cambiar-en-produccion-0123456789}
       KAPIKUA_COOKIE_SEGURA: "false"
       KAPIKUA_TOKEN_INTERNO: ${KAPIKUA_TOKEN_INTERNO:-token-interno-de-desarrollo}
+      KAPIKUA_TOKEN_ASISTENTE: ${KAPIKUA_TOKEN_ASISTENTE:-token-asistente-de-desarrollo}
       KAPIKUA_IDENTIDAD_URL: http://identidad-service:8081
       KAPIKUA_BILLETERA_URL: http://billetera-service:8082
       KAPIKUA_CREDITO_URL: http://credito-service:8084

@@ -5,6 +5,8 @@ import com.projects.kapikua_api.billetera.application.port.in.ConsultarBilletera
 import com.projects.kapikua_api.billetera.application.port.in.ConsultarCobrosUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.EstadoBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.OperacionTitular;
+import com.projects.kapikua_api.billetera.application.port.in.ResumenBilletera;
+import com.projects.kapikua_api.billetera.application.port.in.ResumenBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.SupervisionBilleteraUseCase;
 import com.projects.kapikua_api.billetera.domain.error.ErrorBilletera;
 import com.projects.kapikua_api.shared.Result;
@@ -46,22 +48,40 @@ class BilleteraInternaController {
     record Cobros(int semanas, BigDecimal totalCobrado, int semanasConCobros, int cantidadCobros,
                   int pagadoresDistintos, long diasAntiguedad) {}
 
+    /**
+     * ADR-22: lo que asistente-service puede leer de la billetera del cliente. Solo cifras y movimientos: ni el celular
+     * ni el nombre del negocio, que no necesita para responder. La descripción del movimiento puede tener texto escrito
+     * por otro usuario; el asistente la trata como dato.
+     */
+    record ResumenParaAsistente(BigDecimal saldo, BigDecimal saldoApartado, BigDecimal saldoTransito,
+                                BigDecimal saldoDisponible, BigDecimal topePorOperacion, BigDecimal pagosDisponiblesMes,
+                                LocalDate desde, LocalDate hasta, List<MovimientoParaAsistente> movimientos) {}
+
+    record MovimientoParaAsistente(Long transaccionId, String tipo, String descripcion, BigDecimal monto,
+                                   OffsetDateTime fecha) {}
+
+    static final int DIAS_ASISTENTE_POR_DEFECTO = 30;
+    static final int DIAS_ASISTENTE_MAXIMO = 90;
+
     private final SupervisionBilleteraUseCase supervision;
     private final EstadoBilleteraUseCase estado;
     private final ConciliarUseCase conciliacion;
     private final ConsultarBilleteraUseCase consulta;
     private final ConsultarCobrosUseCase cobros;
+    private final ResumenBilleteraUseCase resumen;
     private final TransactionTemplate transaccion;
     private final Clock clock;
 
     BilleteraInternaController(SupervisionBilleteraUseCase supervision, EstadoBilleteraUseCase estado,
                                ConciliarUseCase conciliacion, ConsultarBilleteraUseCase consulta,
-                               ConsultarCobrosUseCase cobros, TransactionTemplate transaccion, Clock clock) {
+                               ConsultarCobrosUseCase cobros, ResumenBilleteraUseCase resumen,
+                               TransactionTemplate transaccion, Clock clock) {
         this.supervision = supervision;
         this.estado = estado;
         this.conciliacion = conciliacion;
         this.consulta = consulta;
         this.cobros = cobros;
+        this.resumen = resumen;
         this.transaccion = transaccion;
         this.clock = clock;
     }
@@ -88,6 +108,29 @@ class BilleteraInternaController {
                 .map(r -> ResponseEntity.ok(new Cobros(r.semanas(), r.totalCobrado().valor(), r.semanasConCobros(),
                         r.cantidadCobros(), r.pagadoresDistintos(), r.diasAntiguedad())))
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * ADR-22: saldo y movimientos de los últimos {@code dias} (30 por defecto, 90 como máximo) para asistente-service.
+     * El asistente envía el usuarioId del JWT de la sesión. 404: el usuario no tiene billetera.
+     */
+    @GetMapping("/internal/billeteras/usuarios/{usuarioId}/resumen")
+    ResponseEntity<ResumenParaAsistente> resumenParaAsistente(@PathVariable Long usuarioId,
+                                                              @RequestParam(required = false) Integer dias) {
+        var periodo = Math.clamp(dias == null ? DIAS_ASISTENTE_POR_DEFECTO : dias, 1, DIAS_ASISTENTE_MAXIMO);
+        var hasta = LocalDate.now(clock);
+        return switch (resumen.resumen(new UsuarioId(usuarioId), hasta.minusDays(periodo - 1L), hasta)) {
+            case Result.Ok<ResumenBilletera, ErrorBilletera> ok -> {
+                var r = ok.valor();
+                yield ResponseEntity.ok(new ResumenParaAsistente(r.saldo().valor(), r.saldoApartado().valor(),
+                        r.saldoTransito().valor(), r.saldoDisponible().valor(), r.topePorOperacion().valor(),
+                        r.pagosDisponibles().valor(), r.desde(), r.hasta(),
+                        r.movimientos().stream().map(m -> new MovimientoParaAsistente(m.transaccionId(),
+                                m.tipo().codigo(), m.descripcion(), m.monto(), m.fecha())).toList()));
+            }
+            case Result.Err<ResumenBilletera, ErrorBilletera> err ->
+                    ResponseEntity.status(err.error() instanceof ErrorBilletera.BilleteraNoEncontrada ? 404 : 409).build();
+        };
     }
 
     @GetMapping("/internal/billeteras/{id}/titular")

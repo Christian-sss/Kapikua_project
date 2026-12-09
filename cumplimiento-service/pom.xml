@@ -123,6 +123,7 @@
                 <configuration>
                     <systemPropertyVariables>
                         <kapikua.interno.token>token-interno-de-pruebas</kapikua.interno.token>
+                        <kapikua.interno.token-asistente>token-asistente-de-pruebas</kapikua.interno.token-asistente>
                         <kapikua.jwt.secreto>secreto-jwt-de-pruebas-con-mas-de-32-caracteres</kapikua.jwt.secreto>
                     </systemPropertyVariables>
                 </configuration>

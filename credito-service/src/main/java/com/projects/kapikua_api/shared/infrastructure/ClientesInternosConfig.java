@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 
 import java.time.Clock;
+import java.util.List;
 
 /**
  * Comunicación interna de credito-service: clientes REST hacia cumplimiento (parámetros vigentes, con caché de 5
@@ -69,9 +70,16 @@ class ClientesInternosConfig {
         return new CodigoUnSoloUsoCliente(clienteIdentidad);
     }
 
+    /**
+     * ADR-22: lo único que asistente-service puede pedir aquí con su token de solo lectura, y solo con GET (préstamo activo y cuotas del cliente).
+     * Cualquier otra ruta interna, o cualquier POST, PUT o DELETE con ese token, responde 403.
+     */
+    static final List<String> CONSULTAS_DEL_ASISTENTE = List.of("/internal/creditos/usuarios/{usuarioId}/prestamo");
+
     @Bean
-    FilterRegistrationBean<InternalTokenFilter> filtroTokenInterno(@Value("${kapikua.interno.token:}") String token) {
-        var registro = new FilterRegistrationBean<>(new InternalTokenFilter(token));
+    FilterRegistrationBean<InternalTokenFilter> filtroTokenInterno(@Value("${kapikua.interno.token:}") String token,
+            @Value("${kapikua.interno.token-asistente:}") String tokenAsistente) {
+        var registro = new FilterRegistrationBean<>(new InternalTokenFilter(token, tokenAsistente, CONSULTAS_DEL_ASISTENTE));
         registro.addUrlPatterns("/internal/*");
         registro.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registro;

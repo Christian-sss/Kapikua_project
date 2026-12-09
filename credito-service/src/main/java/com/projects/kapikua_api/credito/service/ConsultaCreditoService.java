@@ -12,6 +12,7 @@ import com.projects.kapikua_api.credito.dto.DetallePrestamo;
 import com.projects.kapikua_api.credito.dto.Garantia;
 import com.projects.kapikua_api.credito.dto.InvitacionPendiente;
 import com.projects.kapikua_api.credito.dto.PanelCredito;
+import com.projects.kapikua_api.credito.dto.PrestamoParaAsistente;
 import com.projects.kapikua_api.credito.model.Aval;
 import com.projects.kapikua_api.credito.model.Oferta;
 import com.projects.kapikua_api.credito.model.Prestamo;
@@ -77,6 +78,17 @@ public class ConsultaCreditoService {
         var anulado = ultimo.filter(p -> p.getEstado().equals("ANULADO")
                 && ultima.map(o -> o.getId().equals(p.getOfertaId())).orElse(false)).isPresent();
         return new PanelCredito(prestamo, oferta, invitaciones, garantias, deudaConAval(usuarioId), pendiente, anulado);
+    }
+
+    /** ADR-22: el préstamo activo con sus cuotas para asistente-service, sin datos del aval. */
+    public Optional<PrestamoParaAsistente> prestamoParaAsistente(UsuarioId usuarioId) {
+        return prestamos.activoDe(usuarioId).map(p -> new PrestamoParaAsistente(p.getId(), p.getEstado(),
+                p.getMonto().valor(), p.getTea(), p.getTcea(), p.capitalPendiente().valor(), p.totalApartado().valor(),
+                p.cuotasVencidas().size(), p.totalVencido().valor(),
+                p.getCuotas().stream().filter(c -> !"ANULADA".equals(c.getEstado()))
+                        .map(c -> new PrestamoParaAsistente.Cuota(c.getNumero(), c.getFechaVencimiento(),
+                                c.total().valor(), c.getMontoPagado().valor(), c.pendiente().valor(), c.getEstado()))
+                        .toList()));
     }
 
     private DeudaConAval deudaConAval(UsuarioId deudor) {

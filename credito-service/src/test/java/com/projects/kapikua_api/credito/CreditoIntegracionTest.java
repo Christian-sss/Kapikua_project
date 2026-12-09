@@ -130,6 +130,12 @@ class CreditoIntegracionTest {
         assertThat(panel.prestamo().estado()).isEqualTo("VIGENTE");
         assertThat(panel.prestamo().cuotas()).hasSize(8);
         assertThat(panel.prestamo().capitalPendiente()).isEqualTo(hoja.condiciones().monto());
+        var paraAsistente = consultar.prestamoParaAsistente(ana.id()).orElseThrow();
+        assertThat(paraAsistente.id()).isEqualTo(prestamoId);
+        assertThat(paraAsistente.estado()).isEqualTo("VIGENTE");
+        assertThat(paraAsistente.cuotas()).hasSize(8).allSatisfy(c -> assertThat(c.estado()).isEqualTo("PENDIENTE"));
+        assertThat(paraAsistente.capitalPendiente()).isEqualByComparingTo(hoja.condiciones().monto().valor());
+        assertThat(consultar.prestamoParaAsistente(luis.id())).as("el aval no tiene préstamo propio").isEmpty();
         assertThat(datos.saldo(ana.id())).isEqualByComparingTo(saldoAntes.add(hoja.condiciones().monto().valor()));
         assertThat(jdbc.queryForObject("""
                 select count(*) from billetera.transaccion t join billetera.movimiento m on m.transaccion_id = t.id

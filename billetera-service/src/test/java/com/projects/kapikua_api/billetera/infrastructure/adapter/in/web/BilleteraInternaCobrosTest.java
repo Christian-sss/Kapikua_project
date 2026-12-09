@@ -4,6 +4,7 @@ import com.projects.kapikua_api.billetera.application.port.in.ConciliarUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.ConsultarBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.ConsultarCobrosUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.EstadoBilleteraUseCase;
+import com.projects.kapikua_api.billetera.application.port.in.ResumenBilleteraUseCase;
 import com.projects.kapikua_api.billetera.application.port.in.ResumenCobros;
 import com.projects.kapikua_api.billetera.application.port.in.SupervisionBilleteraUseCase;
 import com.projects.kapikua_api.shared.Dinero;
@@ -33,7 +34,7 @@ class BilleteraInternaCobrosTest {
     void preparar() {
         var controlador = new BilleteraInternaController(mock(SupervisionBilleteraUseCase.class),
                 mock(EstadoBilleteraUseCase.class), mock(ConciliarUseCase.class), mock(ConsultarBilleteraUseCase.class),
-                cobros, mock(TransactionTemplate.class), Clock.systemDefaultZone());
+                cobros, mock(ResumenBilleteraUseCase.class), mock(TransactionTemplate.class), Clock.systemDefaultZone());
         mvc = MockMvcBuilders.standaloneSetup(controlador).build();
     }
 
