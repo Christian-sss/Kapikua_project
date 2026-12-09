@@ -30,10 +30,35 @@ public final class DatosDePrueba {
     public Cliente cliente(char digito) {
         var r = ThreadLocalRandom.current();
         String dni;
-        do { dni = String.valueOf(1_000_000 + r.nextInt(8_999_999)) + digito; } while (dni.endsWith("666"));
-        var celular = "9" + (10_000_000 + r.nextInt(89_999_999));
+        do { dni = String.valueOf(1_000_000 + r.nextInt(8_999_999)) + digito; }
+        while (dni.endsWith("666") || existe("select count(*) from identidad.usuario where dni = ?", dni));
+        var celular = celularLibre();
         var id = usuarios.registrar(dni, "p" + dni + "@outlook.com", celular, "Negocio " + dni);
         return new Cliente(id, dni, celular);
+    }
+
+    /*
+     * La base de prueba se reutiliza entre corridas, así que un valor al azar puede repetir uno que ya existe y romper
+     * una restricción UNIQUE. Por eso el celular y el DNI descartan los ya usados, y los pagadores ficticios toman ids
+     * correlativos en un rango propio (desde 5 000 000), lejos de los que genera identidad.
+     */
+    private static final long PRIMER_PAGADOR = 5_000_000L;
+
+    private String celularLibre() {
+        var r = ThreadLocalRandom.current();
+        String celular;
+        do { celular = "9" + (10_000_000 + r.nextInt(89_999_999)); }
+        while (existe("select count(*) from billetera.billetera where numero_celular = ?", celular));
+        return celular;
+    }
+
+    private long siguientePagador() {
+        return jdbc.queryForObject("select coalesce(max(usuario_id), ?) + 1 from billetera.billetera where usuario_id >= ?",
+                Long.class, PRIMER_PAGADOR - 1, PRIMER_PAGADOR);
+    }
+
+    private boolean existe(String sql, String valor) {
+        return jdbc.queryForObject(sql, Integer.class, valor) > 0;
     }
 
     public void conHistoriaDeCobros(UsuarioId cliente) {
@@ -41,11 +66,10 @@ public final class DatosDePrueba {
         jdbc.update("update billetera.billetera set fecha_apertura = now() - interval '200 days' where id = ?", billetera);
         var pagadores = new ArrayList<Long>();
         for (int i = 0; i < 15; i++) {
-            var r = ThreadLocalRandom.current();
             pagadores.add(jdbc.queryForObject("""
                     insert into billetera.billetera (usuario_id, numero_celular, saldo, fecha_apertura)
                     values (?, ?, 5000, now() - interval '300 days') returning id""", Long.class,
-                    5_000_000L + r.nextInt(4_000_000), "9" + (10_000_000 + r.nextInt(89_999_999))));
+                    siguientePagador(), celularLibre()));
         }
         var lunesActual = LocalDate.now(clock).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         for (int semana = 1; semana <= 12; semana++) {
