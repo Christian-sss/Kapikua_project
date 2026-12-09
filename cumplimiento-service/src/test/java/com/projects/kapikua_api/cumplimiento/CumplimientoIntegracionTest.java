@@ -1,16 +1,18 @@
 package com.projects.kapikua_api.cumplimiento;
 
-import com.projects.kapikua_api.cumplimiento.client.ContextosCumplimiento;
-import com.projects.kapikua_api.cumplimiento.dto.ResumenAlerta;
-import com.projects.kapikua_api.cumplimiento.dto.VistaReclamo;
-import com.projects.kapikua_api.cumplimiento.error.ErrorCumplimiento;
-import com.projects.kapikua_api.cumplimiento.model.EstadoAlerta;
-import com.projects.kapikua_api.cumplimiento.model.EstadoReclamo;
-import com.projects.kapikua_api.cumplimiento.model.MotivoReclamo;
-import com.projects.kapikua_api.cumplimiento.model.OperacionObservada;
-import com.projects.kapikua_api.cumplimiento.model.ReglaAlerta;
-import com.projects.kapikua_api.cumplimiento.service.AlertaService;
-import com.projects.kapikua_api.cumplimiento.service.ReclamoService;
+import com.projects.kapikua_api.cumplimiento.application.port.out.AlertaRepositoryPort;
+import com.projects.kapikua_api.cumplimiento.application.port.out.DatosClientePort;
+import com.projects.kapikua_api.cumplimiento.application.port.out.SupervisionBilleteraPort;
+import com.projects.kapikua_api.cumplimiento.application.port.in.ResumenAlerta;
+import com.projects.kapikua_api.cumplimiento.application.port.in.VistaReclamo;
+import com.projects.kapikua_api.cumplimiento.domain.error.ErrorCumplimiento;
+import com.projects.kapikua_api.cumplimiento.domain.model.EstadoAlerta;
+import com.projects.kapikua_api.cumplimiento.domain.model.EstadoReclamo;
+import com.projects.kapikua_api.cumplimiento.domain.model.MotivoReclamo;
+import com.projects.kapikua_api.cumplimiento.domain.model.OperacionObservada;
+import com.projects.kapikua_api.cumplimiento.domain.model.ReglaAlerta;
+import com.projects.kapikua_api.cumplimiento.application.service.AlertaService;
+import com.projects.kapikua_api.cumplimiento.application.service.ReclamoService;
 import com.projects.kapikua_api.shared.Dinero;
 import com.projects.kapikua_api.shared.Result;
 import com.projects.kapikua_api.shared.UsuarioId;
@@ -58,7 +60,7 @@ class CumplimientoIntegracionTest {
     }
 
     /** Billetera e identidad en memoria. */
-    static class ContextosDoble implements ContextosCumplimiento {
+    static class ContextosDoble implements SupervisionBilleteraPort, DatosClientePort {
         final Map<Long, List<OperacionObservada>> operaciones = new HashMap<>();
         final Map<Long, UsuarioId> titulares = new HashMap<>();
         final Map<UsuarioId, DatosCliente> clientes = new HashMap<>();
@@ -94,6 +96,7 @@ class CumplimientoIntegracionTest {
 
     @Autowired ContextosDoble contextos;
     @Autowired AlertaService alertas;
+    @Autowired AlertaRepositoryPort repositorioDeAlertas;
     @Autowired ReclamoService reclamos;
     @Autowired ConsumoIdempotente consumo;
     @Autowired JdbcTemplate jdbc;
@@ -108,7 +111,7 @@ class CumplimientoIntegracionTest {
         var billetera = IDS.incrementAndGet();
         var dni = String.valueOf(10_000_000 + ThreadLocalRandom.current().nextInt(89_999_999));
         contextos.titulares.put(billetera, id);
-        contextos.clientes.put(id, new ContextosCumplimiento.DatosCliente("Cliente " + id.valor(), "****" + dni.substring(4)));
+        contextos.clientes.put(id, new DatosClientePort.DatosCliente("Cliente " + id.valor(), "****" + dni.substring(4)));
         return new Cliente(id, billetera, dni);
     }
 
@@ -210,8 +213,7 @@ class CumplimientoIntegracionTest {
         var fallando = new ContextosDoble() {
             @Override public Optional<String> bloquear(Long billeteraId, String motivo) { return Optional.of("billetera caída"); }
         };
-        var servicio = new AlertaService(new com.projects.kapikua_api.cumplimiento.repository.AlertaRepository(
-                org.springframework.jdbc.core.simple.JdbcClient.create(jdbc)), fallando, null,
+        var servicio = new AlertaService(repositorioDeAlertas, fallando, fallando, null,
                 new com.projects.kapikua_api.shared.infrastructure.EjecutorTransaccionalSpring(
                         new org.springframework.transaction.support.TransactionTemplate(
                                 new org.springframework.jdbc.support.JdbcTransactionManager(jdbc.getDataSource()))), clock);
