@@ -1,0 +1,256 @@
+=====================================================================================
+ KAPIKUA – Clientes de la base de datos (estado después de ejecutar los 4 scripts)
+=====================================================================================
+ Orden: por NIVEL (de 4 a 1) y, dentro de cada nivel, por cantidad de MOVIMIENTOS.
+ Datos obtenidos ejecutando, en orden, cargar_registros.sql, agregar_equipo.sql,
+ aval_nivel4.sql y agregar_clientes_niveles.sql sobre una base limpia.
+
+ CONTRASEÑA: todos los clientes usan la MISMA clave que el Administrador.
+
+ PRÉSTAMO ACTIVO / AVAL: los scripts NO crean préstamos ni avales. Al terminar de
+ cargarlos, NINGÚN cliente tiene préstamo activo ni está garantizando a nadie
+ (credito.prestamo, credito.oferta y credito.aval quedan vacías).
+ Se llenan cuando se solicita un crédito o se invita a un aval desde la aplicación.
+ Para ver el estado real en cualquier momento, ejecute la consulta del final.
+
+ Leyenda
+   Mov.      = movimientos de la billetera (incluye la carga inicial de saldo).
+   Transf.   = movimientos por transferencias (enviadas + recibidas).
+   Pagos     = movimientos por pagos a negocio (realizados + cobrados).
+   Central   = clasificación en la Central de Riesgos simulada (último dígito del DNI):
+               4 o 5 = NORMAL, 6 = NORMAL con deuda alta, 7 = CPP, 8 = DEFICIENTE,
+               9 = PÉRDIDA, otro = SIN HISTORIAL.
+   ¿Aval?    = puede ser aval: identidad validada, clasificación NORMAL, sin bloqueo
+               interno y sin otra garantía vigente. El nivel NO se exige.
+   Crédito   = qué pasa si solicita un crédito. Exige uso mínimo: billetera de 30 días,
+               cobros en 3 semanas y 20 cobros recibidos.
+   Los niveles 1 y 2 necesitan aval para su crédito; los niveles 3 y 4 no.
+
+-------------------------------------------------------------------------------------
+ NIVEL 4  (sin aval, hasta 24 cuotas, TEA 70 %)
+-------------------------------------------------------------------------------------
+ 1. Teodoro Quispe Ramos
+    DNI 41875234 | teodoro.quispe@gmail.com | cel. 961204375
+    Negocio: Ferretería El Constructor | Saldo S/ 3023.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: APTO sin aval (comprobado: S/ 2500 en 20 cuotas, TEA 70 %)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 2. Víctor Hugo Arias Cutipa
+    DNI 40517624 | victor.arias@gmail.com | cel. 963426597
+    Negocio: Distribuidora Arias | Saldo S/ 2919.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, sin aval
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 3. Hilda Rosario Mamani Coaquira
+    DNI 42963185 | hilda.mamani@outlook.com | cel. 962315486
+    Negocio: Restaurante Sabor Tacneño | Saldo S/ 3196.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, sin aval
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 4. Jorge Luis Mamani Flores                        << AVAL DE LUCÍA EN LA DEMO
+    DNI 70391845 | jorge.mamani@outlook.com | cel. 953627481
+    Sin negocio | Saldo S/ 300.00
+    Mov. 1 (solo carga inicial) | Central NORMAL | ¿Aval? SÍ
+    Crédito: no cumple el uso mínimo (casi no tiene cobros)
+    Préstamo activo: NO | Es aval de alguien: NO (lo será cuando Lucía lo invite)
+
+-------------------------------------------------------------------------------------
+ NIVEL 3  (sin aval, hasta 16 cuotas, TEA 80 %)
+-------------------------------------------------------------------------------------
+ 5. Fredy Choque Ticona
+    DNI 44128574 | fredy.choque@outlook.com | cel. 964537608
+    Negocio: Panadería San Martín | Saldo S/ 3092.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, sin aval
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 6. Nancy Vargas Pari
+    DNI 46018345 | nancy.vargas@outlook.com | cel. 966759820
+    Negocio: Minimarket Nancy | Saldo S/ 2988.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, sin aval
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 7. Elsa Marina Condori Huanca
+    DNI 45239685 | elsa.condori@gmail.com | cel. 965648719
+    Negocio: Botica Santa Elsa | Saldo S/ 3265.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, sin aval
+    Préstamo activo: NO | Es aval de alguien: NO
+
+ 8. Patricia Llanos Choque                          << AVAL DE REEMPLAZO
+    DNI 72619045 | patricia.llanos@gmail.com | cel. 953471205
+    Sin negocio | Saldo S/ 2361.00
+    Mov. 13 (Transf. 5, Pagos 6) | Central NORMAL | ¿Aval? SÍ
+    Crédito: no cumple el uso mínimo (no cobra como negocio)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+-------------------------------------------------------------------------------------
+ NIVEL 2  (con aval, hasta 12 cuotas, TEA 90 %)
+-------------------------------------------------------------------------------------
+ 9. Wilfredo Callo Mamani
+    DNI 48562914 | wilfredo.callo@gmail.com | cel. 969082153
+    Negocio: Cevichería El Puerto | Saldo S/ 3057.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, NECESITA AVAL
+    Préstamo activo: NO | Es aval de alguien: NO
+
+10. Marco Antonio Flores Apaza
+    DNI 46340794 | marco.flores@gmail.com | cel. 967860931
+    Negocio: Taller Mecánico Flores | Saldo S/ 3161.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, NECESITA AVAL
+    Préstamo activo: NO | Es aval de alguien: NO
+
+11. Judith Laura Velásquez
+    DNI 47451805 | judith.laura@outlook.com | cel. 968971042
+    Negocio: Mercería Judith | Saldo S/ 2884.00
+    Mov. 241 (Transf. 48, Pagos 192) | Central NORMAL | ¿Aval? SÍ
+    Crédito: cumple el uso mínimo, NECESITA AVAL (historial con 3 días de atraso)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+-------------------------------------------------------------------------------------
+ NIVEL 1  (con aval, hasta 8 cuotas, TEA 95 %)
+-------------------------------------------------------------------------------------
+12. Lucía Fernanda Condori Quispe                   << CASO PRINCIPAL DE LA DEMO
+    DNI 72458194 | lucia.condori@gmail.com | cel. 952418736
+    Negocio: Bodega Santa Lucía | Saldo S/ 2700.00
+    Mov. 72 (Transf. 12, Pagos 60) | Central NORMAL | ¿Aval? SÍ
+    Crédito: APTO, NECESITA AVAL (comprobado; invitar a Jorge 953627481)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+13. Ricardo Ticona Apaza                            << CASO NO APTO
+    DNI 43128578 | ricardo.ticona@gmail.com | cel. 954182037
+    Negocio: Librería El Estudiante | Saldo S/ 1300.00
+    Mov. 53 (Transf. 17, Pagos 36) | Central DEFICIENTE | ¿Aval? NO
+    Crédito: NO APTO por su clasificación DEFICIENTE (comprobado)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+14. Gladys Marina Ramos Ticona
+    DNI 72957413 | gladys.ramos@gmail.com | cel. 957815649
+    Sin negocio | Saldo S/ 2072.00 | Mov. 13 (Transf. 6, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+15. César Augusto Vilca Huanacuni
+    DNI 73502187 | cesar.vilca@outlook.com | cel. 954582316
+    Sin negocio | Saldo S/ 6329.00 | Mov. 12 (Transf. 5, Pagos 6)
+    Central CPP | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+16. Karina Zapana Yucra
+    DNI 72694817 | karina.zapana@gmail.com | cel. 951259083
+    Sin negocio | Saldo S/ 2807.00 | Mov. 12 (Transf. 3, Pagos 7)
+    Central CPP | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+17. Héctor Limachi Coaquira
+    DNI 73705928 | hector.limachi@outlook.com | cel. 952360194
+    Sin negocio | Saldo S/ 5455.00 | Mov. 11 (Transf. 3, Pagos 7)
+    Central DEFICIENTE | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+18. Silvia Nina Alanoca
+    DNI 70471592 | silvia.nina@gmail.com | cel. 959037861
+    Sin negocio | Saldo S/ 2446.00 | Mov. 10 (Transf. 2, Pagos 7)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+19. Óscar Daniel Mendoza Arocutipa
+    DNI 71583706 | oscar.mendoza@outlook.com | cel. 950148972
+    Sin negocio | Saldo S/ 2478.00 | Mov. 10 (Transf. 2, Pagos 7)
+    Central NORMAL (deuda alta) | ¿Aval? SÍ | Préstamo activo: NO | Es aval: NO
+
+20. Noemí Paco Gutiérrez
+    DNI 70816031 | noemi.paco@gmail.com | cel. 953471306
+    Sin negocio | Saldo S/ 2484.00 | Mov. 10 (Transf. 2, Pagos 7)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+21. Yesenia Cutipa Laura
+    DNI 70093318 | yesenia.cutipa@gmail.com | cel. 955693427
+    Sin negocio | Saldo S/ 2698.00 | Mov. 9 (Transf. 2, Pagos 6)
+    Central DEFICIENTE | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+22. Miguel Ángel Flores Ccama
+    DNI 70845231 | miguel.flores@outlook.com | cel. 952314968
+    Sin negocio | Saldo S/ 2602.00 | Mov. 9 (Transf. 2, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+23. Eduardo Chambi Pari
+    DNI 73168024 | eduardo.chambi@outlook.com | cel. 958926750
+    Sin negocio | Saldo S/ 2004.00 | Mov. 9 (Transf. 1, Pagos 7)
+    Central NORMAL | ¿Aval? SÍ | Préstamo activo: NO | Es aval: NO
+
+24. Wilber Chura Aquino
+    DNI 71927142 | wilber.chura@outlook.com | cel. 954582417
+    Sin negocio | Saldo S/ 1326.00 | Mov. 8 (Transf. 1, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+25. Raúl Copa Maquera
+    DNI 71842650 | raul.copa@outlook.com | cel. 956704538
+    Sin negocio | Saldo S/ 2230.00 | Mov. 8 (Transf. 1, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+26. Diana Carolina Cahuana Salas
+    DNI 72038253 | diana.cahuana@gmail.com | cel. 955693528
+    Sin negocio | Saldo S/ 1358.00 | Mov. 8 (Transf. 1, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+
+27. Rosa Elvira Quispe Calizaya
+    DNI 71234562 | rosa.quispe@gmail.com | cel. 951203847
+    Sin negocio | Saldo S/ 1450.00 | Mov. 8 (Transf. 1, Pagos 6)
+    Central SIN HISTORIAL | ¿Aval? NO | Préstamo activo: NO | Es aval: NO
+    (Del 14 al 27 son compradores: no cumplen el uso mínimo para pedir crédito.)
+
+28. Christian Ronaldo Apaza Turpo                   << EQUIPO
+    DNI 72845614 | christian.apaza@gmail.com | cel. 952031846
+    Sin negocio | Saldo S/ 1500.00 | Mov. 1 (solo carga inicial)
+    Central NORMAL | ¿Aval? SÍ | Préstamo activo: NO | Es aval: NO
+
+29. Pablo Sebastián Quispe Checa                    << EQUIPO
+    DNI 73956725 | pablo.quispe@outlook.com | cel. 953142957
+    Sin negocio | Saldo S/ 1500.00 | Mov. 1 (solo carga inicial)
+    Central NORMAL | ¿Aval? SÍ | Préstamo activo: NO | Es aval: NO
+
+30. Diego Anthony Conccori Calizaya                 << EQUIPO
+    DNI 74067834 | diego.conccori@gmail.com | cel. 954253068
+    Sin negocio | Saldo S/ 1500.00 | Mov. 1 (solo carga inicial)
+    Central NORMAL | ¿Aval? SÍ | Préstamo activo: NO | Es aval: NO
+
+31. Carmen Rosa Huanca Vargas                       << CLIENTE NUEVO
+    DNI 76214531 | carmen.huanca@outlook.com | cel. 955730264
+    Negocio: Juguería Carmencita | Saldo S/ 200.00 | Mov. 1 (billetera de 3 días)
+    Central SIN HISTORIAL | ¿Aval? NO
+    Crédito: no cumple el uso mínimo (billetera recién abierta)
+    Préstamo activo: NO | Es aval de alguien: NO
+
+-------------------------------------------------------------------------------------
+ RESUMEN
+-------------------------------------------------------------------------------------
+ Clientes: 31  (nivel 4: 4 | nivel 3: 4 | nivel 2: 3 | nivel 1: 20)
+ Préstamos activos: 0      Avales vigentes: 0
+ Pueden pedir crédito sin aval (niveles 3 y 4, con uso mínimo): Teodoro, Víctor, Hilda,
+   Fredy, Nancy, Elsa.
+ Pueden pedir crédito con aval (niveles 1 y 2, con uso mínimo): Wilfredo, Marco, Judith,
+   Lucía.
+ Pueden ser aval (clasificación NORMAL): 17 clientes. NO pueden: Ricardo, Gladys,
+   César, Karina, Héctor, Silvia, Noemí, Yesenia, Miguel, Wilber, Raúl, Diana, Rosa
+   y Carmen.
+ Saldos y movimientos no cambian entre ejecuciones; las fechas se calculan desde el
+ día en que se ejecutan los scripts.
+
+=====================================================================================
+ CONSULTA PARA VER EL ESTADO REAL (ejecútela en DataGrip después de la demo)
+=====================================================================================
+SELECT coalesce(h.nivel, 1)                                   AS nivel,
+       (SELECT count(*) FROM billetera.movimiento m WHERE m.billetera_id = b.id) AS movimientos,
+       u.nombres || ' ' || u.apellidos                         AS cliente,
+       u.correo, b.numero_celular AS celular, b.saldo,
+       (SELECT p.estado || ' S/ ' || p.monto FROM credito.prestamo p
+         WHERE p.usuario_id = u.id AND p.estado IN ('VIGENTE', 'EN_MORA'))         AS prestamo_activo,
+       (SELECT string_agg(a.estado || ' de ' || d.nombres, ', ') FROM credito.aval a
+          JOIN identidad.usuario d ON d.id = a.usuario_deudor_id
+         WHERE a.usuario_aval_id = u.id AND a.estado IN ('PENDIENTE', 'ACEPTADO', 'ACTIVADO')) AS es_aval_de
+FROM identidad.usuario u
+JOIN billetera.billetera b ON b.usuario_id = u.id
+LEFT JOIN evaluacion.historial_crediticio h ON h.usuario_id = u.id
+WHERE u.rol = 'CLIENTE'
+ORDER BY nivel DESC, movimientos DESC;
